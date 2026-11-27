@@ -2,20 +2,22 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ركن سميرة 🌅</title>
+<title>🔒</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--plum:#2c1544;--dusk:#6b3a7d;--rose:#f0709a;--amber:#ffa24d;--cream:#ffe9cf;
+:root{--plum:#2c1544;--amber:#ffa24d;--cream:#ffe9cf;
  --ui:'Tajawal',system-ui,sans-serif;--hand:'Aref Ruqaa','Amiri',serif;
  --card:rgba(30,12,48,.55);--line:rgba(255,233,207,.22)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%;background:var(--plum);color:var(--cream);font-family:var(--ui);-webkit-tap-highlight-color:transparent}
 body{background:linear-gradient(#2c1544 0%,#5a2f73 35%,#b5507f 75%,#ff9a5a 100%) fixed;padding-bottom:92px}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-textarea{font:inherit;color:inherit}
+textarea,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 header{position:relative;z-index:1;text-align:center;padding:34px 20px 8px}
 header h1{font-family:var(--hand);font-size:clamp(30px,8vw,48px);line-height:1.3}
@@ -24,349 +26,273 @@ main{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:14px 16px
 section{display:none;animation:fade .5s}
 section.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px;margin:14px 0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .card h2{font-family:var(--hand);font-size:clamp(22px,5.4vw,30px);margin-bottom:8px;color:#ffd9b0}
 .card h3{font-size:18px;margin-bottom:4px}
-.card p{line-height:1.85;font-size:17px}
+.card p{line-height:1.85;font-size:17px;white-space:pre-line}
 .date{font-size:13px;opacity:.65;margin-bottom:4px}
-.tag{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;background:var(--amber);color:var(--plum);margin-inline-start:8px;font-weight:700}
 .btn{display:inline-block;margin-top:12px;padding:10px 22px;border-radius:99px;background:var(--amber);color:var(--plum);font-weight:700;font-size:16px;transition:.2s}
 .btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.5}
 .btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--cream)}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-.opts{display:grid;gap:10px;margin-top:12px}
-.opt{padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:rgba(44,21,68,.4);text-align:right;font-size:17px;transition:.25s}
-.opt:hover{background:rgba(255,162,77,.2)}
-.opt.good{background:var(--amber);color:var(--plum);border-color:var(--amber)}
-.opt.bad{opacity:.45;text-decoration:line-through}
-.life{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.life div{background:rgba(44,21,68,.4);border-radius:14px;padding:12px}
-.life h3{font-family:var(--hand);font-size:22px;color:#ffd9b0}
-.life li{list-style:none;line-height:1.8;font-size:16px;padding-inline-start:2px}
-.quote{font-family:var(--hand);font-size:clamp(20px,5vw,26px);line-height:1.8;text-align:center;min-height:3.6em;display:flex;align-items:center;justify-content:center}
-textarea{width:100%;min-height:90px;margin-top:10px;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:rgba(44,21,68,.45);resize:vertical;font-size:16px;line-height:1.7}
-textarea:focus{outline:2px solid var(--amber)}
-.saved{font-size:13px;opacity:.7;margin-top:6px;min-height:1.2em}
+textarea,input.ti{width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:rgba(44,21,68,.45);font-size:16px;line-height:1.7}
+textarea{min-height:130px;resize:vertical}
+textarea:focus,input.ti:focus{outline:2px solid var(--amber)}
 .note{font-size:14px;opacity:.75;line-height:1.7}
-#lanArea{position:relative;height:56vh;min-height:300px;border-radius:18px;overflow:hidden;margin-top:12px;touch-action:manipulation;
- background:linear-gradient(#0d0820,#2a1450 60%,#6b3a7d);border:1px solid var(--line)}
-.lt{position:absolute;bottom:-90px;width:44px;height:60px;border-radius:10px 10px 18px 18px;cursor:pointer;
- background:radial-gradient(circle at 50% 60%,#fff4c4,#ffb347 55%,#e8734a);box-shadow:0 0 26px rgba(255,180,80,.9);
- animation:rise linear forwards}
-.lt.gold{background:radial-gradient(circle at 50% 60%,#fff,#ffe36e 55%,#ffb300);box-shadow:0 0 34px rgba(255,230,110,1);width:38px;height:52px}
-.lt.pop{animation:pop .35s forwards!important}
-@keyframes rise{to{transform:translateY(var(--rise))}}
-@keyframes pop{to{transform:translateY(var(--rise)) scale(2);opacity:0}}
-.hud{display:flex;justify-content:space-between;font-size:18px;margin-top:10px}
+.center{text-align:center}
+.mine{border-color:rgba(255,162,77,.55)}
+.empty{opacity:.65;text-align:center;padding:10px}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));
  background:rgba(24,9,40,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
 nav button{flex:1;max-width:150px;padding:8px 4px;border-radius:14px;font-size:14px;opacity:.65;transition:.25s}
 nav button b{display:block;font-size:22px;font-weight:400}
 nav button.on{opacity:1;background:rgba(255,162,77,.22)}
-footer{position:relative;z-index:1;text-align:center;font-size:13px;opacity:.6;padding:6px 16px 20px}
-#toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,10px);z-index:20;padding:10px 22px;border-radius:14px;background:rgba(20,8,32,.92);opacity:0;transition:.35s;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,10px);z-index:60;padding:10px 22px;border-radius:14px;background:rgba(20,8,32,.92);opacity:0;transition:.35s;pointer-events:none;max-width:90%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-@media (max-width:420px){.life{grid-template-columns:1fr}}
+#lock{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;
+ background:linear-gradient(#2c1544,#5a2f73 50%,#b5507f)}
+#lock .box{width:100%;max-width:420px;text-align:center}
+#lock .big{font-size:56px}
+#lock label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-size:14px;opacity:.85}
+.lk{position:relative;z-index:1;text-align:center;margin:6px 0 0}
+.lk button{font-size:13px;opacity:.6;text-decoration:underline}
 </style>
 </head>
 <body>
 <canvas id="fx"></canvas>
 
+<!-- شاشة القفل: ما في أي محتوى قبل فك التشفير -->
+<div id="lock">
+  <div class="box">
+    <div class="big">🔒</div>
+    <div id="lockStep1">
+      <input class="ti center" id="pw" type="password" autocomplete="current-password" placeholder="كلمة السر">
+      <label><input type="checkbox" id="rem" checked> تذكّرني على هالجهاز</label>
+      <button class="btn" id="unlockBtn">فتح</button>
+    </div>
+    <div id="lockStep2" hidden>
+      <h2 style="font-family:var(--hand);margin:14px 0 4px">مين أنت؟</h2>
+      <button class="btn" id="roleG">أنا الضيفة 🌅</button><br>
+      <button class="btn ghost" id="roleM">أنا صاحب الموقع ✍️</button>
+    </div>
+    <p class="note" id="lockMsg" style="margin-top:14px"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
 <header>
   <h1 id="siteTitle"></h1>
   <p id="siteSub"></p>
 </header>
 
 <main>
-  <!-- ========== الرئيسية ========== -->
   <section id="home" class="on">
     <div class="card"><h2 id="hiTitle"></h2><p id="hiText"></p></div>
-    <div id="updates"></div>
     <div class="card">
-      <h2>كلمة من القلب 🌿</h2>
-      <div class="quote" id="quote"></div>
-      <div style="text-align:center"><button class="btn ghost" id="moreQuote">كلمة تانية</button></div>
+      <h2 id="writeTitle"></h2>
+      <p id="writeText"></p>
+      <textarea id="writeBox" maxlength="4000"></textarea>
+      <div class="center"><button class="btn" id="sendBtn"></button></div>
     </div>
-    <div class="card" id="pastCard" hidden>
-      <h2>أول هدية 🎁</h2>
-      <p>الرحلة اللي بلّشت منها هالقصة.</p>
-      <a class="btn" id="pastLink" style="text-decoration:none">افتحيها مرة تانية</a>
-    </div>
+    <div id="herList"></div>
   </section>
 
-  <!-- ========== الألعاب ========== -->
   <section id="games">
-    <div id="gameMenu">
-      <div class="card"><h2>🏮 صيد الفوانيس</h2><p>اضغطي على الفوانيس قبل ما تطلع. الذهبي بـ٣ نقاط.</p><button class="btn" data-game="lan">يلا</button></div>
-      <div class="card"><h2>🎯 قديش بتعرفيني؟</h2><p>أسئلة صغيرة عني. لا تخافي، ما في علامات 😄</p><button class="btn" data-game="quiz">يلا</button></div>
-    </div>
-    <div id="gameView" hidden></div>
+    <div class="card center"><h2 id="gamesTitle"></h2><p id="gamesText"></p></div>
   </section>
 
-  <!-- ========== أسئلة ========== -->
   <section id="ask">
-    <div class="card">
-      <h2>بدي أعرفك أكتر ✨</h2>
-      <p>جاوبي على اللي بدك وقت ما بدك، وتخطّي أي سؤال ما بيعجبك. الإجابات بتضل على جهازك أنتِ وما بتوصلني.</p>
+    <div class="card"><h2 id="askTitle"></h2><p id="askIntro"></p></div>
+    <div class="card mineOnly" hidden>
+      <h3>اكتب إلها</h3>
+      <textarea id="askBox" maxlength="4000" placeholder="اكتب هون..."></textarea>
+      <div class="center"><button class="btn" id="askBtn">نشر</button></div>
     </div>
-    <div id="wyr"></div>
-    <div id="openQs"></div>
-    <div class="card">
-      <h2>إذا حبّيتي تشاركيني 💌</h2>
-      <p class="note">بس إذا بدك. بتنسخي إجاباتك أو بتبعتيها بالطريقة اللي بترتاحي فيها، وما في أي التزام.</p>
-      <div class="row">
-        <button class="btn" id="shareBtn">شاركي إجاباتي</button>
-        <button class="btn ghost" id="clearBtn">امسحي إجاباتي</button>
-      </div>
-    </div>
+    <div id="toHerList"></div>
   </section>
 
-  <!-- ========== يومياتي ========== -->
   <section id="me">
-    <div id="journal"></div>
-    <div class="card">
-      <h2>الحياة بتاخد وبتجيب ⚖️</h2>
-      <div class="life">
-        <div><h3>أخدت مني</h3><ul id="took"></ul></div>
-        <div><h3>جابت لي</h3><ul id="gave"></ul></div>
-      </div>
+    <div class="card"><h2 id="meTitle"></h2><p id="meText"></p></div>
+    <div class="card mineOnly" hidden>
+      <h3>مدخل جديد</h3>
+      <input class="ti" id="jTitle" maxlength="120" placeholder="العنوان (اختياري)">
+      <textarea id="jBox" maxlength="4000" placeholder="اكتب هون..."></textarea>
+      <div class="center"><button class="btn" id="jBtn">نشر</button></div>
     </div>
+    <div id="journalList"></div>
   </section>
+  <p class="lk"><button id="lockBtn">🔒 قفل وتسجيل خروج</button></p>
 </main>
-
-<footer id="foot"></footer>
-<div id="toast"></div>
 
 <nav id="nav">
   <button data-tab="home" class="on"><b>🌅</b>الرئيسية</button>
   <button data-tab="games"><b>🎮</b>ألعاب</button>
-  <button data-tab="ask"><b>💭</b>أسئلة</button>
+  <button data-tab="ask"><b>💭</b>شو حابب أقلك</button>
   <button data-tab="me"><b>📓</b>يومياتي</button>
 </nav>
+</div>
+<div id="toast"></div>
 
-<script>
+<script type="module">
 /* =====================================================================
-   ✏️  منطقة التعديل — كل المحتوى هنا. كل فترة عدّل هون وارفع الملف.
-   (الأحدث يكون أول وحدة بالقوائم.)
+   ✏️  منطقة التعديل
    ===================================================================== */
 const CONFIG = {
-  siteTitle: "ركن سميرة 🌅",
+  /* رابط Google Apps Script (الشرح بالرد). إذا تركته فاضي: وضع تجريبي على جهازك بس. */
+  endpoint: "https://script.google.com/macros/s/AKfycbxLyQ86Mw1EGAqd9cbbOmhzuj84p54j8VU4S7wxtvd1keTaZjClT0S6qzcLcUcSUyxTaw/exec",
+  pollSeconds: 20,
+
+  siteTitle: "ركن سميرة 🌅",   // بيظهر بعد فك القفل بس
   siteSub: "مكان صغير بنتلاقى فيه، وقت ما بتحبّي",
-  lastUpdate: "22 تشرين الثاني 2026",
-  pastGiftUrl: "birthday.html",   // احفظ الموقع القديم بهالاسم. اتركها "" لإخفاء الكرت.
-
-  hello: {
-    title: "أهلين سميرة 👋",
-    text: "هالموقع صار مكان مفتوح: مرة لعبة، مرة سؤال، مرة شي من يومياتي. افتحيه وقت ما فضيتي، وما في أي شي مطلوب منك. وعدتك إني أضل أطوّره، وهيني عم أكمّل."
-  },
-
-  // 🆕 آخر الأخبار (الأحدث أولاً)
-  updates: [
-    { date: "22/11/2026", tag: "جديد", title: "الموقع انفتح من جديد",
-      text: "ضفت ألعاب صغيرة، وأسئلة بدي أعرفك فيها أكتر، وركن من يومياتي." }
-  ],
-
-  // 🌿 كلمات من القلب (بتتبدّل عند الضغط)
-  quotes: [
-    "ما في تعب بيدوم، ولا حزن بيضل. كل شي بيمرق وبنطلع منه أقوى.",
-    "مش لازم تكوني بأحسن حال كل يوم. كفاية إنك كملتي.",
-    "الأيام الحلوة بتيجي بدون موعد، خلّي قلبك مفتوح إلها.",
-    "اللي بيعرف قيمة حاله ما بيحتاج حدا يذكّره.",
-    "خطوة صغيرة اليوم أحسن من حلم كبير بكرا."
-  ],
-
-  // 🎯 لعبة "قديش بتعرفيني" — عدّل الأسئلة والأجوبة (answer = رقم الخيار الصحيح، يبدأ من 0)
-  quiz: [
-    { q: "شو لوني المفضل؟", options: ["الأصفر", "الأزرق", "الأخضر", "الأسود"], answer: 0, explain: "مثال، غيّره لشي حقيقي 😄" },
-    { q: "وين بحب أروح لما بدي أرتاح؟", options: ["البحر", "الجبل", "البيت", "مع الأصحاب"], answer: 1, explain: "مثال، غيّره لشي حقيقي" },
-    { q: "شو الأكلة اللي ما بقدر أقاومها؟", options: ["بيتزا", "مجدرة", "شاورما", "حلويات"], answer: 2, explain: "مثال، غيّره لشي حقيقي" }
-  ],
-  quizResults: [
-    "ولا يهمك، عندنا وقت نتعرّف أكتر 😄",
-    "مش بطّالة! بتعرفي عني أكتر مما كنت متوقع.",
-    "ممتاز! ذاكرة قوية 🌟"
-  ],
-
-  // 🏮 لعبة الفوانيس
-  lanternSeconds: 30,
-  lanternEnd: ["جرّبي مرة تانية 😄", "حلو كتير!", "إيدك سريعة ما شاء الله 🔥"],
-
-  // 💭 "لو خيّروكي" — بتنحفظ إجاباتها على جهازها فقط
-  wyr: [
-    { q: "لو خيّروكي:", a: "سفرة عالبحر 🌊", b: "سفرة عالجبل ⛰️" },
-    { q: "لو خيّروكي:", a: "تسهري للفجر 🌙", b: "تفيقي مع الشروق 🌅" },
-    { q: "لو خيّروكي:", a: "تقدري تطيري ☁️", b: "تقدري تختفي 👻" }
-  ],
-  // ✍️ أسئلة مفتوحة
-  openQuestions: [
-    "شو أحلى شي صار معك هالأسبوع؟",
-    "لو بتقدري تتعلمي مهارة بيوم واحد، شو بتكون؟",
-    "شو أغنية بتسمعيها هالأيام؟"
-  ],
-  shareIntro: "إجاباتي من ركن سميرة:",
-  // اختياري: رقم واتساب بصيغة دولية بدون + مثل 9613123456. إذا تركته فاضي رح يفتح خيار المشاركة العادي أو النسخ.
-  whatsapp: "",
-
-  // 📓 يومياتي (الأحدث أولاً)
-  journal: [
-    { date: "22/11/2026", title: "رجعت لهالموقع", text: "صرلي شهرين ما لمست هالمكان، وقلت لازم أرجع أكمّل. كل الشغلات الصغيرة بتستاهل الاهتمام." }
-  ],
-  life: {
-    took: ["وقت كنت أضيّعه", "أشخاص ابتعدوا"],
-    gave: ["دروس كتيرة", "ناس بتستاهل", "فرص جديدة"]
-  }
+  hello: { title: "أهلين سميرة 👋", text: "هالموقع مكان مفتوح لإلنا. افتحيه وقت ما فضيتي، وما في أي شي مطلوب منك." },
+  write: { title: "اكتبي عن يومك ✍️", text: "اكتبي عن يومك، عن أشياء بتفكري فيها، أو عن أي شي بتحبي تحكيه. اللي بتكتبيه بيظهر تحت.", placeholder: "اكتبي هون...", button: "نشر 💌" },
+  games: { title: "🎮 ألعاب", text: "شي يوم رح تفوتي تلاقي ألعاب هون :)" },
+  ask: { title: "شو حابب أقلك 💭", intro: "هون كل شي حابب أقوله إلك. بتقدري تقراي وقت ما بتفتحي الموقع." },
+  me: { title: "📓 يومياتي", text: "مكان بحب أكتب فيه عن يومي، حياتي، أفكاري، وكل شي بدي أحكيه." }
 };
 /* ===================================================================== */
 
 const $ = id => document.getElementById(id);
-const rnd = a => a[Math.floor(Math.random() * a.length)];
-function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-const store = {
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const toast = t => { const x = $('toast'); x.textContent = t; x.classList.add('on'); clearTimeout(x._t); x._t = setTimeout(() => x.classList.remove('on'), 2800); };
+const ls = {
   get(k, d) { try { const v = localStorage.getItem('sk_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('sk_' + k, JSON.stringify(v)); } catch (e) {} }
+  set(k, v) { try { localStorage.setItem('sk_' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('sk_' + k); } catch (e) {} }
 };
-function toast(t) { const x = $('toast'); x.textContent = t; x.classList.add('on'); clearTimeout(x._t); x._t = setTimeout(() => x.classList.remove('on'), 2200); }
 
-/* ---------- نصوص عامة ---------- */
-document.title = CONFIG.siteTitle;
-$('siteTitle').textContent = CONFIG.siteTitle;
-$('siteSub').textContent = CONFIG.siteSub;
-$('hiTitle').textContent = CONFIG.hello.title;
-$('hiText').textContent = CONFIG.hello.text;
-$('foot').textContent = 'آخر تحديث: ' + CONFIG.lastUpdate;
-if (CONFIG.pastGiftUrl) { $('pastCard').hidden = false; $('pastLink').href = CONFIG.pastGiftUrl; }
+/* ---------- التشفير (AES-GCM 256 + PBKDF2) — كله داخل المتصفح ---------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const toB64 = u8 => { let s = ''; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s); };
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pass) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('corner-v1'), iterations: 300000, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function seal(key, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return toB64(out);
+}
+async function open_(key, b64) {
+  try {
+    const u = fromB64(b64), pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, key, u.slice(12));
+    const o = JSON.parse(dec.decode(pt)); return (o && typeof o.text === 'string' && o.type) ? o : null;
+  } catch (e) { return null; }
+}
+
+/* ---------- التخزين: يحفظ نصاً مشفّراً فقط ---------- */
+async function fetchRows() {
+  if (!CONFIG.endpoint) return ls.get('demoRows', []);
+  const r = await fetch(CONFIG.endpoint, { cache: 'no-store' });
+  if (!r.ok) throw 0; const j = await r.json(); return Array.isArray(j) ? j : [];
+}
+async function pushRow(c) {
+  if (!CONFIG.endpoint) { const rows = ls.get('demoRows', []); rows.push({ c }); ls.set('demoRows', rows); return; }
+  await fetch(CONFIG.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: c });
+}
+
+/* ---------- الحالة ---------- */
+let KEY = null, posts = [], role = ls.get('role', ''), pollT = null;
+const cache = new Map();                                   // نص مشفّر -> نص مفكوك
+async function refresh() {
+  const rows = await fetchRows(); const out = []; let any = false;
+  for (const r of rows) {
+    if (!r || typeof r.c !== 'string') continue; any = true;
+    if (!cache.has(r.c)) cache.set(r.c, await open_(KEY, r.c));
+    const p = cache.get(r.c); if (p) out.push(p);
+  }
+  posts = out; render();
+  return { any, ok: out.length };
+}
+
+/* ---------- العرض ---------- */
+const fmt = t => new Date(t).toLocaleString('ar-LB', { dateStyle: 'medium', timeStyle: 'short' });
+function draw(box, type, emptyText) {
+  box.innerHTML = '';
+  const items = posts.filter(p => p.type === type).sort((a, b) => b.t - a.t);
+  if (!items.length) { if (emptyText) box.appendChild(el('div', 'empty', emptyText)); return; }
+  items.forEach(p => {
+    const c = el('div', 'card' + (type === 'her' ? '' : ' mine'));
+    c.appendChild(el('div', 'date', fmt(p.t)));
+    if (p.title) c.appendChild(el('h2', '', p.title));
+    c.appendChild(el('p', '', p.text)); box.appendChild(c);
+  });
+}
+function render() {
+  draw($('herList'), 'her', '');
+  draw($('toHerList'), 'toHer', 'لسا ما في شي، بس رح يكون قريباً 🌅');
+  draw($('journalList'), 'journal', 'لسا ما في مداخل جديدة.');
+}
+
+/* ---------- فتح الموقع ---------- */
+function showApp() {
+  $('lock').hidden = true; $('app').hidden = false;
+  document.title = CONFIG.siteTitle;
+  $('siteTitle').textContent = CONFIG.siteTitle; $('siteSub').textContent = CONFIG.siteSub;
+  $('hiTitle').textContent = CONFIG.hello.title; $('hiText').textContent = CONFIG.hello.text;
+  $('gamesTitle').textContent = CONFIG.games.title; $('gamesText').textContent = CONFIG.games.text;
+  $('askTitle').textContent = CONFIG.ask.title; $('askIntro').textContent = CONFIG.ask.intro;
+  $('meTitle').textContent = CONFIG.me.title; $('meText').textContent = CONFIG.me.text;
+  $('writeTitle').textContent = CONFIG.write.title; $('writeText').textContent = CONFIG.write.text;
+  $('writeBox').placeholder = CONFIG.write.placeholder; $('sendBtn').textContent = CONFIG.write.button;
+  document.querySelectorAll('.mineOnly').forEach(x => x.hidden = role !== 'm');
+  const wb = $('writeBox'); wb.value = ls.get('draft', ''); wb.oninput = () => ls.set('draft', wb.value);
+  clearInterval(pollT);
+  pollT = setInterval(() => { if (!document.hidden && KEY) refresh().catch(() => {}); }, CONFIG.pollSeconds * 1000);
+  if (!CONFIG.endpoint) toast('وضع تجريبي: الكلام على هالجهاز بس');
+}
+
+async function tryUnlock(pass, remember, auto) {
+  const msg = $('lockMsg'); msg.textContent = 'عم أفتح...'; $('unlockBtn').disabled = true;
+  try {
+    KEY = await deriveKey(pass); cache.clear();
+    const res = await refresh();
+    if (res.any && res.ok === 0) { KEY = null; throw new Error('wrong'); }   // في بيانات بس ما انفكّت = كلمة سر غلط
+    if (remember) ls.set('pw', pass); else ls.del('pw');
+    msg.textContent = '';
+    if (!role) { $('lockStep1').hidden = true; $('lockStep2').hidden = false; return; }
+    showApp();
+  } catch (e) {
+    KEY = null;
+    if (auto) { ls.del('pw'); msg.textContent = ''; }
+    else msg.textContent = e.message === 'wrong' ? 'كلمة السر غلط' : 'ما قدرت أتصل، جرّب بعد شوي';
+  } finally { $('unlockBtn').disabled = false; }
+}
+$('unlockBtn').onclick = () => { const p = $('pw').value; if (p) tryUnlock(p, $('rem').checked, false); };
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('unlockBtn').click(); };
+const pickRole = r => { role = r; ls.set('role', r); showApp(); };
+$('roleG').onclick = () => pickRole('g'); $('roleM').onclick = () => pickRole('m');
+$('lockBtn').onclick = () => { ls.del('pw'); ls.del('role'); ls.del('draft'); location.reload(); };
+const saved = ls.get('pw', ''); if (saved) tryUnlock(saved, true, true);
 
 /* ---------- التنقل ---------- */
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
-  if (b.dataset.tab !== 'games') closeGame();
   scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-/* ---------- الرئيسية ---------- */
-CONFIG.updates.forEach(u => {
-  const c = el('div', 'card'), d = el('div', 'date', u.date); if (u.tag) d.appendChild(el('span', 'tag', u.tag));
-  c.append(d, el('h3', '', u.title), el('p', '', u.text)); $('updates').appendChild(c);
-});
-let qi = Math.floor(Math.random() * CONFIG.quotes.length);
-const showQuote = () => { $('quote').textContent = CONFIG.quotes[qi++ % CONFIG.quotes.length]; };
-$('moreQuote').onclick = showQuote; showQuote();
-
-/* ---------- يومياتي ---------- */
-CONFIG.journal.forEach(j => {
-  const c = el('div', 'card'); c.append(el('div', 'date', j.date), el('h2', '', j.title), el('p', '', j.text)); $('journal').appendChild(c);
-});
-CONFIG.life.took.forEach(t => $('took').appendChild(el('li', '', '• ' + t)));
-CONFIG.life.gave.forEach(t => $('gave').appendChild(el('li', '', '• ' + t)));
-
-/* ---------- الأسئلة (تُحفظ محلياً فقط) ---------- */
-let answers = store.get('answers', {});
-const saveAns = () => store.set('answers', answers);
-CONFIG.wyr.forEach((w, i) => {
-  const c = el('div', 'card'); c.appendChild(el('h3', '', w.q));
-  const box = el('div', 'opts');
-  [w.a, w.b].forEach(t => {
-    const o = el('button', 'opt', t);
-    if (answers['w' + i] === t) o.classList.add('good');
-    o.onclick = () => { answers['w' + i] = t; saveAns(); [...box.children].forEach(x => x.classList.toggle('good', x === o)); };
-    box.appendChild(o);
-  });
-  c.appendChild(box); $('wyr').appendChild(c);
-});
-CONFIG.openQuestions.forEach((q, i) => {
-  const c = el('div', 'card'), ta = el('textarea'), sv = el('div', 'saved');
-  ta.placeholder = 'اكتبي هون...'; ta.value = answers['o' + i] || '';
-  ta.oninput = () => { answers['o' + i] = ta.value; saveAns(); sv.textContent = 'انحفظ على جهازك ✓'; };
-  c.append(el('h3', '', q), ta, sv); $('openQs').appendChild(c);
-});
-function answersText() {
-  const out = [CONFIG.shareIntro, ''];
-  CONFIG.wyr.forEach((w, i) => { if (answers['w' + i]) out.push(w.a + ' أو ' + w.b + ' ← ' + answers['w' + i]); });
-  CONFIG.openQuestions.forEach((q, i) => { if ((answers['o' + i] || '').trim()) out.push(q + '\n← ' + answers['o' + i].trim()); });
-  return out.join('\n');
+/* ---------- النشر ---------- */
+async function publish(type, text, title, btn, clear) {
+  text = text.trim(); if (!text) return toast('اكتب شي أول 🙂');
+  const o = { type, text, t: Date.now() }; if (title && title.trim()) o.title = title.trim();
+  btn.disabled = true;
+  try { await pushRow(await seal(KEY, o)); clear(); await refresh(); toast('انحفظ ✓'); }
+  catch (e) { toast('ما قدرت أحفظ، جرّب مرة تانية'); }
+  btn.disabled = false;
 }
-$('shareBtn').onclick = async () => {
-  const txt = answersText();
-  if (txt.split('\n').length <= 2) return toast('جاوبي على سؤال واحد على الأقل 🙂');
-  if (CONFIG.whatsapp) { open('https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(txt), '_blank'); return; }
-  try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { return; }
-  try { await navigator.clipboard.writeText(txt); toast('انسخت الإجابات 📋'); } catch (e) { toast('ما قدرت أنسخ، جرّبي من متصفح تاني'); }
-};
-$('clearBtn').onclick = () => { if (confirm('بدك تمسحي كل إجاباتك؟')) { answers = {}; saveAns(); location.reload(); } };
-
-/* ---------- الألعاب ---------- */
-const gv = $('gameView'); let lanTimers = [];
-document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { $('gameMenu').hidden = true; gv.hidden = false; b.dataset.game === 'lan' ? lanternGame() : quizGame(); });
-function closeGame() { lanTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); lanTimers = []; gv.hidden = true; gv.innerHTML = ''; $('gameMenu').hidden = false; }
-function backBtn() { const b = el('button', 'btn ghost', '← رجوع للألعاب'); b.onclick = closeGame; return b; }
-
-function quizGame() {
-  const Q = CONFIG.quiz; let i = 0, score = 0;
-  const render = () => {
-    gv.innerHTML = '';
-    if (i >= Q.length) {
-      const r = score === Q.length ? 2 : score === 0 ? 0 : 1;
-      const c = el('div', 'card'); c.append(el('h2', '', `نتيجتك ${score} من ${Q.length}`), el('p', '', CONFIG.quizResults[r]));
-      const again = el('button', 'btn', 'مرة تانية'); again.onclick = () => { i = 0; score = 0; render(); };
-      c.append(again, document.createTextNode(' '), backBtn()); gv.appendChild(c); return;
-    }
-    const q = Q[i], c = el('div', 'card'); c.append(el('div', 'date', `سؤال ${i + 1} من ${Q.length}`), el('h2', '', q.q));
-    const box = el('div', 'opts'); let done = false;
-    q.options.forEach((t, k) => {
-      const o = el('button', 'opt', t);
-      o.onclick = () => {
-        if (done) return; done = true;
-        if (k === q.answer) { score++; o.classList.add('good'); } else { o.classList.add('bad'); box.children[q.answer].classList.add('good'); }
-        if (q.explain) c.appendChild(el('p', 'note', q.explain));
-        const nx = el('button', 'btn', i + 1 < Q.length ? 'التالي' : 'شوفي النتيجة'); nx.onclick = () => { i++; render(); }; c.appendChild(nx);
-      };
-      box.appendChild(o);
-    });
-    c.appendChild(box); gv.append(c, backBtn());
-  };
-  render();
-}
-
-function lanternGame() {
-  gv.innerHTML = '';
-  const best = store.get('lanBest', 0);
-  const hud = el('div', 'hud'), sc = el('span', '', 'النقاط: 0'), tm = el('span', '', 'الوقت: ' + CONFIG.lanternSeconds), bs = el('span', '', 'أفضل: ' + best);
-  hud.append(sc, tm, bs);
-  const area = el('div'); area.id = 'lanArea';
-  const start = el('button', 'btn', 'ابدأي'); start.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3';
-  area.appendChild(start); gv.append(hud, area, backBtn());
-  start.onclick = () => {
-    start.remove(); let score = 0, left = CONFIG.lanternSeconds; sc.textContent = 'النقاط: 0'; tm.textContent = 'الوقت: ' + left;
-    const rise = -(area.clientHeight + 160);
-    const spawnL = () => {
-      const gold = Math.random() < .15, l = el('div', 'lt' + (gold ? ' gold' : ''));
-      l.style.left = (4 + Math.random() * 86) + '%'; l.style.setProperty('--rise', rise + 'px'); l.style.animationDuration = (3.2 + Math.random() * 2.4) + 's';
-      l.onpointerdown = e => { e.preventDefault(); if (l.classList.contains('pop')) return; score += gold ? 3 : 1; sc.textContent = 'النقاط: ' + score; l.classList.add('pop'); setTimeout(() => l.remove(), 350); };
-      l.onanimationend = () => l.remove(); area.appendChild(l);
-    };
-    spawnL(); const sp = setInterval(spawnL, 650);
-    const cd = setInterval(() => {
-      tm.textContent = 'الوقت: ' + (--left);
-      if (left <= 0) {
-        clearInterval(sp); clearInterval(cd); area.innerHTML = '';
-        const prev = store.get('lanBest', 0); if (score > prev) { store.set('lanBest', score); bs.textContent = 'أفضل: ' + score; }
-        const msg = CONFIG.lanternEnd[score >= 30 ? 2 : score >= 15 ? 1 : 0];
-        const box = el('div', 'card'); box.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:80%';
-        box.append(el('h2', '', 'جمعتي ' + score), el('p', '', msg));
-        const again = el('button', 'btn', 'مرة تانية'); again.onclick = lanternGame; box.appendChild(again); area.appendChild(box);
-      }
-    }, 1000);
-    lanTimers.push(sp, cd);
-  };
-}
+$('sendBtn').onclick = () => publish('her', $('writeBox').value, '', $('sendBtn'), () => { $('writeBox').value = ''; ls.del('draft'); });
+$('askBtn').onclick = () => publish('toHer', $('askBox').value, '', $('askBtn'), () => $('askBox').value = '');
+$('jBtn').onclick = () => publish('journal', $('jBox').value, $('jTitle').value, $('jBtn'), () => { $('jBox').value = ''; $('jTitle').value = ''; });
 
 /* ---------- غبار مضيء بالخلفية ---------- */
 const cv = $('fx'), cx = cv.getContext('2d'); let P = [], DPR = 1;
 function fit() { DPR = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; }
 addEventListener('resize', fit); fit();
 for (let i = 0; i < 45; i++) P.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 2.6, vx: (Math.random() - .5) * .25, vy: -.1 - Math.random() * .3, tw: Math.random() * 6, hue: 25 + Math.random() * 30 });
-(function draw(t) {
+(function loop(t) {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, innerWidth, innerHeight); cx.globalCompositeOperation = 'lighter';
   for (const p of P) {
     p.x += p.vx; p.y += p.vy;
@@ -376,7 +302,7 @@ for (let i = 0; i < 45; i++) P.push({ x: Math.random() * innerWidth, y: Math.ran
     g.addColorStop(0, `hsla(${p.hue},100%,80%,${a})`); g.addColorStop(1, 'transparent');
     cx.fillStyle = g; cx.beginPath(); cx.arc(p.x, p.y, p.r * 4, 0, 6.3); cx.fill();
   }
-  requestAnimationFrame(draw);
+  requestAnimationFrame(loop);
 })(0);
 </script>
 </body>
