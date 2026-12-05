@@ -41,6 +41,7 @@ textarea:focus,input.ti:focus{outline:2px solid var(--amber)}
 .note{font-size:14px;opacity:.75;line-height:1.7}
 .center{text-align:center}
 .mine{border-color:rgba(255,162,77,.55)}
+.card.seen{border-color:#ff3b4a;box-shadow:0 0 0 1px #ff3b4a,0 0 18px rgba(255,59,74,.35);transition:border-color .8s,box-shadow .8s}
 .empty{opacity:.65;text-align:center;padding:10px}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));
  background:rgba(24,9,40,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
@@ -142,7 +143,10 @@ const CONFIG = {
   endpoint: "https://script.google.com/macros/s/AKfycbzrU3dRVN6Av2_neGZfrq7s-X2COd9iUR9Hc3ILlRQ7SuYbt8iz2ip1m624MtCveZNE/exec",
   pollSeconds: 20,
 
-  siteTitle: "ركن الراحة 🌅",   // بيظهر بعد فك القفل بس
+  /* 🔐 بصمة كلمة السر: نص مشفّر بكلمة السر الصحيحة. أي كلمة غيرها ما بتفكّه فالموقع ما بيفتح.
+     لتغيير كلمة السر لازم تولّد بصمة جديدة (قلّي وبحسبها لك). */
+
+  siteTitle: "ركن سميرة 🌅",   // بيظهر بعد فك القفل بس
   siteSub: "مكان صغير بنتلاقى فيه، وقت ما بتحبّي",
   hello: { title: "أهلين سميرة 👋", text: "هالموقع مكان مفتوح لإلنا. افتحيه وقت ما فضيتي، وما في أي شي مطلوب منك." },
   write: { title: "اكتبي عن يومك ✍️", text: "اكتبي عن يومك، عن أشياء بتفكري فيها، أو عن أي شي بتحبي تحكيه. اللي بتكتبيه بيظهر تحت.", placeholder: "اكتبي هون...", button: "نشر 💌" },
@@ -182,6 +186,7 @@ async function open_(key, b64) {
   } catch (e) { return null; }
 }
 
+
 /* ---------- التخزين: يحفظ نصاً مشفّراً فقط ---------- */
 async function fetchRows() {
   if (!CONFIG.endpoint) return ls.get('demoRows', []);
@@ -209,18 +214,42 @@ async function refresh() {
 
 /* ---------- العرض ---------- */
 const fmt = t => new Date(t).toLocaleString('ar-LB', { dateStyle: 'medium', timeStyle: 'short' });
+/* ---------- «انشافت»: الحدود بتصير حمرا لما الطرف التاني يشوف الرسالة ---------- */
+let DEV = ls.get('dev', '');                                  // بصمة عشوائية لهالجهاز (بتنكتب داخل الرسالة المشفّرة)
+if (!DEV) { DEV = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''); ls.set('dev', DEV); }
+const sending = new Set(), msgId = p => p.type + ':' + p.t;
+let seenSet = new Set();
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    const c = en.target;
+    if (en.isIntersecting) {
+      if (c._t) return;
+      c._t = setTimeout(() => { c._t = 0; if (!document.hidden) markSeen(c.dataset.ref); }, 1200);   // لازم تضل ظاهرة ثانية وشوي
+    } else { clearTimeout(c._t); c._t = 0; }
+  });
+}, { threshold: 0.25 });
+async function markSeen(ref) {
+  if (!KEY || seenSet.has(ref) || sending.has(ref)) return;
+  sending.add(ref);
+  try { await pushRow(await seal(KEY, { type: 'seen', text: '', ref, t: Date.now() })); await refresh(); }
+  catch (e) { sending.delete(ref); }
+}
 function draw(box, type, emptyText) {
   box.innerHTML = '';
   const items = posts.filter(p => p.type === type).sort((a, b) => b.t - a.t);
   if (!items.length) { if (emptyText) box.appendChild(el('div', 'empty', emptyText)); return; }
   items.forEach(p => {
-    const c = el('div', 'card' + (type === 'her' ? '' : ' mine'));
+    const id = msgId(p), c = el('div', 'card' + (type === 'her' ? '' : ' mine') + (seenSet.has(id) ? ' seen' : ''));
     c.appendChild(el('div', 'date', fmt(p.t)));
     if (p.title) c.appendChild(el('h2', '', p.title));
     c.appendChild(el('p', '', p.text)); box.appendChild(c);
+    const mineMsg = p.d ? p.d === DEV : (type === 'her') === (role === 'g');   // كاتب الرسالة هو هالجهاز؟ (الرسائل القديمة بدون بصمة: حسب الدور)
+    if (!mineMsg && !seenSet.has(id)) { c.dataset.ref = id; io.observe(c); }   // رسالة الطرف التاني: راقبها
   });
 }
 function render() {
+  io.disconnect();
+  seenSet = new Set(posts.filter(p => p.type === 'seen' && p.ref).map(p => p.ref));
   draw($('herList'), 'her', '');
   draw($('toHerList'), 'toHer', 'لسا ما في شي، بس رح يكون قريباً 🌅');
   draw($('journalList'), 'journal', 'لسا ما في مداخل جديدة.');
@@ -277,7 +306,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 /* ---------- النشر ---------- */
 async function publish(type, text, title, btn, clear) {
   text = text.trim(); if (!text) return toast('اكتب شي أول 🙂');
-  const o = { type, text, t: Date.now() }; if (title && title.trim()) o.title = title.trim();
+  const o = { type, text, t: Date.now(), d: DEV }; if (title && title.trim()) o.title = title.trim();
   btn.disabled = true;
   try { await pushRow(await seal(KEY, o)); clear(); await refresh(); toast('انحفظ ✓'); }
   catch (e) { toast('ما قدرت أحفظ، جرّب مرة تانية'); }
