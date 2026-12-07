@@ -42,7 +42,14 @@ textarea:focus,input.ti:focus{outline:2px solid var(--amber)}
 .center{text-align:center}
 .mine{border-color:rgba(255,162,77,.55)}
 .card.seen{border-color:#ff3b4a;box-shadow:0 0 0 1px #ff3b4a,0 0 18px rgba(255,59,74,.35);transition:border-color .8s,box-shadow .8s}
-.empty{opacity:.65;text-align:center;padding:10px}
+.empty{opacity:.65;text-align:center;padding:10px;font-size:14px}
+body{padding-top:18px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.col h2{font-family:var(--hand);font-size:clamp(17px,4.4vw,24px);text-align:center;color:#ffd9b0;margin:6px 0}
+.col .card{padding:12px;margin:10px 0}
+.col .card p{font-size:15px}
+.col textarea{min-height:100px;font-size:15px}
+.col .btn{padding:8px 16px;font-size:14px}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));
  background:rgba(24,9,40,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
 nav button{flex:1;max-width:150px;padding:8px 4px;border-radius:14px;font-size:14px;opacity:.65;transition:.25s}
@@ -71,45 +78,44 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
       <label><input type="checkbox" id="rem" checked> تذكّرني على هالجهاز</label>
       <button class="btn" id="unlockBtn">فتح</button>
     </div>
-    <div id="lockStep2" hidden>
-      <h2 style="font-family:var(--hand);margin:14px 0 4px">مين أنت؟</h2>
-      <button class="btn" id="roleG">أنا الضيفة 🌅</button><br>
-      <button class="btn ghost" id="roleM">أنا صاحب الموقع ✍️</button>
-    </div>
     <p class="note" id="lockMsg" style="margin-top:14px"></p>
   </div>
 </div>
 
 <div id="app" hidden>
-<header>
-  <h1 id="siteTitle"></h1>
-  <p id="siteSub"></p>
-</header>
 
 <main>
   <section id="home" class="on">
-    <div class="card"><h2 id="hiTitle"></h2><p id="hiText"></p></div>
-    <div class="card">
-      <h2 id="writeTitle"></h2>
-      <p id="writeText"></p>
+    <div class="card herOnly" hidden>
       <textarea id="writeBox" maxlength="4000"></textarea>
-      <div class="center"><button class="btn" id="sendBtn"></button></div>
+      <div class="center"><button class="btn" id="sendBtn">نشر</button></div>
     </div>
     <div id="herList"></div>
   </section>
 
   <section id="games">
-    <div class="card center"><h2 id="gamesTitle"></h2><p id="gamesText"></p></div>
+    <div class="card center"><h2>🎮 ألعاب</h2><p>شي يوم رح تفوتي تلاقي ألعاب هون :)</p></div>
   </section>
 
   <section id="ask">
-    <div class="card"><h2 id="askTitle"></h2><p id="askIntro"></p></div>
-    <div class="card mineOnly" hidden>
-      <h3>اكتب إلها</h3>
-      <textarea id="askBox" maxlength="4000" placeholder="اكتب هون..."></textarea>
-      <div class="center"><button class="btn" id="askBtn">نشر</button></div>
+    <div class="cols">
+      <div class="col">
+        <h2>من هي إلى هو</h2>
+        <div class="card herOnly" hidden>
+          <textarea id="toHimBox" maxlength="4000" placeholder="اكتبي هون..."></textarea>
+          <div class="center"><button class="btn" id="toHimBtn">نشر</button></div>
+        </div>
+        <div id="toHimList"></div>
+      </div>
+      <div class="col">
+        <h2>من هو إلى هي</h2>
+        <div class="card mineOnly" hidden>
+          <textarea id="askBox" maxlength="4000" placeholder="اكتب هون..."></textarea>
+          <div class="center"><button class="btn" id="askBtn">نشر</button></div>
+        </div>
+        <div id="toHerList"></div>
+      </div>
     </div>
-    <div id="toHerList"></div>
   </section>
 
   <section id="me">
@@ -126,10 +132,10 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
 </main>
 
 <nav id="nav">
-  <button data-tab="home" class="on"><b>🌅</b>الرئيسية</button>
+  <button data-tab="home" class="on"><b>🌅</b>يوميات (هي)</button>
   <button data-tab="games"><b>🎮</b>ألعاب</button>
   <button data-tab="ask"><b>💭</b>شو حابب أقلك</button>
-  <button data-tab="me"><b>📓</b>يومياتي</button>
+  <button data-tab="me"><b>📓</b>يوميات (هو)</button>
 </nav>
 </div>
 <div id="toast"></div>
@@ -146,13 +152,7 @@ const CONFIG = {
   /* 🔐 بصمة كلمة السر: نص مشفّر بكلمة السر الصحيحة. أي كلمة غيرها ما بتفكّه فالموقع ما بيفتح.
      لتغيير كلمة السر لازم تولّد بصمة جديدة (قلّي وبحسبها لك). */
 
-  siteTitle: "ركن سميرة 🌅",   // بيظهر بعد فك القفل بس
-  siteSub: "مكان صغير بنتلاقى فيه، وقت ما بتحبّي",
-  hello: { title: "أهلين سميرة 👋", text: "هالموقع مكان مفتوح لإلنا. افتحيه وقت ما فضيتي، وما في أي شي مطلوب منك." },
-  write: { title: "اكتبي عن يومك ✍️", text: "اكتبي عن يومك، عن أشياء بتفكري فيها، أو عن أي شي بتحبي تحكيه. اللي بتكتبيه بيظهر تحت.", placeholder: "اكتبي هون...", button: "نشر 💌" },
-  games: { title: "🎮 ألعاب", text: "شي يوم رح تفوتي تلاقي ألعاب هون :)" },
-  ask: { title: "شو حابب أقلك 💭", intro: "هون كل شي حابب أقوله إلك. بتقدري تقراي وقت ما بتفتحي الموقع." },
-  me: { title: "📓 يومياتي", text: "مكان بحب أكتب فيه عن يومي، حياتي، أفكاري، وكل شي بدي أحكيه." }
+  me: { title: "يوميات (هو)", text: "مكان بحب أكتب فيه عن يومي، حياتي، أفكاري، وكل شي بدي أحكيه." }
 };
 /* ===================================================================== */
 
@@ -200,6 +200,10 @@ async function pushRow(c) {
 
 /* ---------- الحالة ---------- */
 let KEY = null, posts = [], role = ls.get('role', ''), pollT = null;
+try {                                                   // صاحب الموقع: افتح الرابط مرة وحدة بنهايته ?me ليتذكّر هالجهاز
+  const u = new URL(location.href);
+  if (u.searchParams.has('me')) { role = 'm'; ls.set('role', 'm'); u.searchParams.delete('me'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+} catch (e) {}
 const cache = new Map();                                   // نص مشفّر -> نص مفكوك
 async function refresh() {
   const rows = await fetchRows(); const out = []; let any = false;
@@ -239,11 +243,11 @@ function draw(box, type, emptyText) {
   const items = posts.filter(p => p.type === type).sort((a, b) => b.t - a.t);
   if (!items.length) { if (emptyText) box.appendChild(el('div', 'empty', emptyText)); return; }
   items.forEach(p => {
-    const id = msgId(p), c = el('div', 'card' + (type === 'her' ? '' : ' mine') + (seenSet.has(id) ? ' seen' : ''));
+    const byHer = type === 'her' || type === 'toHim', id = msgId(p), c = el('div', 'card' + (byHer ? '' : ' mine') + (seenSet.has(id) ? ' seen' : ''));
     c.appendChild(el('div', 'date', fmt(p.t)));
     if (p.title) c.appendChild(el('h2', '', p.title));
     c.appendChild(el('p', '', p.text)); box.appendChild(c);
-    const mineMsg = p.d ? p.d === DEV : (type === 'her') === (role === 'g');   // كاتب الرسالة هو هالجهاز؟ (الرسائل القديمة بدون بصمة: حسب الدور)
+    const mineMsg = p.d ? p.d === DEV : byHer === (role !== 'm');   // كاتب الرسالة هو هالجهاز؟ (الرسائل القديمة بدون بصمة: حسب الدور)
     if (!mineMsg && !seenSet.has(id)) { c.dataset.ref = id; io.observe(c); }   // رسالة الطرف التاني: راقبها
   });
 }
@@ -251,22 +255,19 @@ function render() {
   io.disconnect();
   seenSet = new Set(posts.filter(p => p.type === 'seen' && p.ref).map(p => p.ref));
   draw($('herList'), 'her', '');
-  draw($('toHerList'), 'toHer', 'لسا ما في شي، بس رح يكون قريباً 🌅');
+  draw($('toHerList'), 'toHer', 'لسا ما في شي');
+  draw($('toHimList'), 'toHim', 'لسا ما في شي');
   draw($('journalList'), 'journal', 'لسا ما في مداخل جديدة.');
 }
 
 /* ---------- فتح الموقع ---------- */
 function showApp() {
   $('lock').hidden = true; $('app').hidden = false;
-  document.title = CONFIG.siteTitle;
-  $('siteTitle').textContent = CONFIG.siteTitle; $('siteSub').textContent = CONFIG.siteSub;
-  $('hiTitle').textContent = CONFIG.hello.title; $('hiText').textContent = CONFIG.hello.text;
-  $('gamesTitle').textContent = CONFIG.games.title; $('gamesText').textContent = CONFIG.games.text;
-  $('askTitle').textContent = CONFIG.ask.title; $('askIntro').textContent = CONFIG.ask.intro;
+  document.title = '🌅';
   $('meTitle').textContent = CONFIG.me.title; $('meText').textContent = CONFIG.me.text;
-  $('writeTitle').textContent = CONFIG.write.title; $('writeText').textContent = CONFIG.write.text;
-  $('writeBox').placeholder = CONFIG.write.placeholder; $('sendBtn').textContent = CONFIG.write.button;
+  $('writeBox').placeholder = 'اكتبي هون...';
   document.querySelectorAll('.mineOnly').forEach(x => x.hidden = role !== 'm');
+  document.querySelectorAll('.herOnly').forEach(x => x.hidden = role === 'm');
   const wb = $('writeBox'); wb.value = ls.get('draft', ''); wb.oninput = () => ls.set('draft', wb.value);
   clearInterval(pollT);
   pollT = setInterval(() => { if (!document.hidden && KEY) refresh().catch(() => {}); }, CONFIG.pollSeconds * 1000);
@@ -281,7 +282,6 @@ async function tryUnlock(pass, remember, auto) {
     if (res.any && res.ok === 0) { KEY = null; throw new Error('wrong'); }   // في بيانات بس ما انفكّت = كلمة سر غلط
     if (remember) ls.set('pw', pass); else ls.del('pw');
     msg.textContent = '';
-    if (!role) { $('lockStep1').hidden = true; $('lockStep2').hidden = false; return; }
     showApp();
   } catch (e) {
     KEY = null;
@@ -291,9 +291,7 @@ async function tryUnlock(pass, remember, auto) {
 }
 $('unlockBtn').onclick = () => { const p = $('pw').value; if (p) tryUnlock(p, $('rem').checked, false); };
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('unlockBtn').click(); };
-const pickRole = r => { role = r; ls.set('role', r); showApp(); };
-$('roleG').onclick = () => pickRole('g'); $('roleM').onclick = () => pickRole('m');
-$('lockBtn').onclick = () => { ls.del('pw'); ls.del('role'); ls.del('draft'); location.reload(); };
+$('lockBtn').onclick = () => { ls.del('pw'); ls.del('draft'); location.reload(); };
 const saved = ls.get('pw', ''); if (saved) tryUnlock(saved, true, true);
 
 /* ---------- التنقل ---------- */
@@ -313,6 +311,7 @@ async function publish(type, text, title, btn, clear) {
   btn.disabled = false;
 }
 $('sendBtn').onclick = () => publish('her', $('writeBox').value, '', $('sendBtn'), () => { $('writeBox').value = ''; ls.del('draft'); });
+$('toHimBtn').onclick = () => publish('toHim', $('toHimBox').value, '', $('toHimBtn'), () => $('toHimBox').value = '');
 $('askBtn').onclick = () => publish('toHer', $('askBox').value, '', $('askBtn'), () => $('askBox').value = '');
 $('jBtn').onclick = () => publish('journal', $('jBox').value, $('jTitle').value, $('jBtn'), () => { $('jBox').value = ''; $('jTitle').value = ''; });
 
