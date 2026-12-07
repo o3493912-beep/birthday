@@ -47,6 +47,13 @@ body{padding-top:18px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
 .col h2{font-family:var(--hand);font-size:clamp(17px,4.4vw,24px);text-align:center;color:#ffd9b0;margin:6px 0}
 .col .card{padding:12px;margin:10px 0}
+.faq{padding:12px 16px}
+.faq .fh{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--hand);font-size:clamp(17px,4.6vw,22px);color:#ffd9b0;text-align:right;line-height:1.5}
+.faq .chev{font-size:14px;opacity:.7;transition:transform .3s}
+.faq.open .chev{transform:rotate(180deg)}
+.faq .fb{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.faq.open .fb{display:block}
+.mv{margin-top:10px;font-size:12px;opacity:.6;text-decoration:underline}
 .col .card p{font-size:15px}
 .col textarea{min-height:100px;font-size:15px}
 .col .btn{padding:8px 16px;font-size:14px}
@@ -122,7 +129,6 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
     <div class="card"><h2 id="meTitle"></h2><p id="meText"></p></div>
     <div class="card mineOnly" hidden>
       <h3>مدخل جديد</h3>
-      <input class="ti" id="jTitle" maxlength="120" placeholder="العنوان (اختياري)">
       <textarea id="jBox" maxlength="4000" placeholder="اكتب هون..."></textarea>
       <div class="center"><button class="btn" id="jBtn">نشر</button></div>
     </div>
@@ -199,10 +205,10 @@ async function pushRow(c) {
 }
 
 /* ---------- الحالة ---------- */
-let KEY = null, posts = [], role = ls.get('role', ''), pollT = null;
+let KEY = null, posts = [], role = ls.get('role2', ''), pollT = null;
 try {                                                   // صاحب الموقع: افتح الرابط مرة وحدة بنهايته ?me ليتذكّر هالجهاز
   const u = new URL(location.href);
-  if (u.searchParams.has('me')) { role = 'm'; ls.set('role', 'm'); u.searchParams.delete('me'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  if (u.searchParams.has('me')) { role = 'm'; ls.set('role2', 'm'); u.searchParams.delete('me'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
 } catch (e) {}
 const cache = new Map();                                   // نص مشفّر -> نص مفكوك
 async function refresh() {
@@ -238,22 +244,43 @@ async function markSeen(ref) {
   try { await pushRow(await seal(KEY, { type: 'seen', text: '', ref, t: Date.now() })); await refresh(); }
   catch (e) { sending.delete(ref); }
 }
+let moveMap = new Map(); const openIds = new Set();
+const KINDS = ['her', 'toHer', 'toHim', 'journal'], eff = p => moveMap.get(msgId(p)) || p.type;
+function dateTitle(t) {                                     // مثال: الاثنين شهر 12 يوم 7
+  const d = new Date(t);
+  return d.toLocaleDateString('ar-LB', { weekday: 'long' }) + ' شهر ' + (d.getMonth() + 1) + ' يوم ' + d.getDate();
+}
 function draw(box, type, emptyText) {
   box.innerHTML = '';
-  const items = posts.filter(p => p.type === type).sort((a, b) => b.t - a.t);
+  const items = posts.filter(p => KINDS.includes(p.type) && eff(p) === type).sort((a, b) => b.t - a.t);
   if (!items.length) { if (emptyText) box.appendChild(el('div', 'empty', emptyText)); return; }
   items.forEach(p => {
-    const byHer = type === 'her' || type === 'toHim', id = msgId(p), c = el('div', 'card' + (byHer ? '' : ' mine') + (seenSet.has(id) ? ' seen' : ''));
-    c.appendChild(el('div', 'date', fmt(p.t)));
-    if (p.title) c.appendChild(el('h2', '', p.title));
-    c.appendChild(el('p', '', p.text)); box.appendChild(c);
+    const byHer = type === 'her' || type === 'toHim', id = msgId(p), isOpen = openIds.has(id);
+    const c = el('div', 'card faq' + (byHer ? '' : ' mine') + (seenSet.has(id) ? ' seen' : '') + (isOpen ? ' open' : ''));
+    const h = el('button', 'fh'); h.append(el('span', '', dateTitle(p.t)), el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
+    const body = el('div', 'fb'); body.appendChild(el('p', '', p.text));
+    if (role === 'm' && p.type === 'toHer' && type === 'toHer') {   // تصحيح رسالة انكتبت قبل فصل الأدوار
+      const mv = el('button', 'mv', 'هاي مش مني، هي كتبتها');
+      mv.onclick = async () => {
+        if (!confirm('بدك تنقلها لعمود «من هي إلى هو»؟')) return;
+        try { await pushRow(await seal(KEY, { type: 'move', text: '', ref: id, to: 'toHim', t: Date.now() })); await refresh(); toast('انتقلت ✓'); } catch (e) { toast('ما قدرت'); }
+      };
+      body.appendChild(mv);
+    }
+    c.append(h, body); box.appendChild(c);
     const mineMsg = p.d ? p.d === DEV : byHer === (role !== 'm');   // كاتب الرسالة هو هالجهاز؟ (الرسائل القديمة بدون بصمة: حسب الدور)
-    if (!mineMsg && !seenSet.has(id)) { c.dataset.ref = id; io.observe(c); }   // رسالة الطرف التاني: راقبها
+    const watch = !mineMsg && !seenSet.has(id); if (watch) c.dataset.ref = id;
+    if (watch && isOpen) io.observe(c);                           // بتنحسب «انشافت» بس لما تنفتح وتضل ظاهرة
+    h.onclick = () => {
+      const o = c.classList.toggle('open'); h.setAttribute('aria-expanded', o); o ? openIds.add(id) : openIds.delete(id);
+      if (watch) { if (o) io.observe(c); else { io.unobserve(c); clearTimeout(c._t); c._t = 0; } }
+    };
   });
 }
 function render() {
   io.disconnect();
   seenSet = new Set(posts.filter(p => p.type === 'seen' && p.ref).map(p => p.ref));
+  moveMap = new Map(); posts.filter(p => p.type === 'move' && p.ref && p.to).forEach(p => moveMap.set(p.ref, p.to));
   draw($('herList'), 'her', '');
   draw($('toHerList'), 'toHer', 'لسا ما في شي');
   draw($('toHimList'), 'toHim', 'لسا ما في شي');
@@ -313,7 +340,7 @@ async function publish(type, text, title, btn, clear) {
 $('sendBtn').onclick = () => publish('her', $('writeBox').value, '', $('sendBtn'), () => { $('writeBox').value = ''; ls.del('draft'); });
 $('toHimBtn').onclick = () => publish('toHim', $('toHimBox').value, '', $('toHimBtn'), () => $('toHimBox').value = '');
 $('askBtn').onclick = () => publish('toHer', $('askBox').value, '', $('askBtn'), () => $('askBox').value = '');
-$('jBtn').onclick = () => publish('journal', $('jBox').value, $('jTitle').value, $('jBtn'), () => { $('jBox').value = ''; $('jTitle').value = ''; });
+$('jBtn').onclick = () => publish('journal', $('jBox').value, '', $('jBtn'), () => { $('jBox').value = ''; });
 
 /* ---------- غبار مضيء بالخلفية ---------- */
 const cv = $('fx'), cx = cv.getContext('2d'); let P = [], DPR = 1;
