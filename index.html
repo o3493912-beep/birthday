@@ -57,6 +57,24 @@ body{padding-top:18px}
 .col .card p{font-size:15px}
 .col textarea{min-height:100px;font-size:15px}
 .col .btn{padding:8px 16px;font-size:14px}
+.fmeta{font-size:12px;opacity:.75;margin-top:4px;line-height:1.6}
+.acts{display:flex;gap:14px;margin-top:10px}
+.ed .ti{margin-top:8px}
+.ed label{display:block;font-size:13px;opacity:.8;margin-top:10px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sw button{width:28px;height:28px;border-radius:50%;border:2px solid var(--line)}
+.sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--amber)}
+.sw button.none{background:repeating-linear-gradient(45deg,#444,#444 4px,#666 4px,#666 8px)}
+.igtile{display:flex;align-items:center;justify-content:center;gap:10px;height:150px;border-radius:14px;margin-top:8px;color:#fff;text-decoration:none;font-weight:700;font-size:17px;
+ background:linear-gradient(135deg,#833ab4,#fd1d1d 55%,#fcb045)}
+.igtile i{font-style:normal;font-size:34px}
+#route{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 6px}
+#route .rb{flex:1;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+#route .rb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffa24d,#f0709a);transition:width .3s}
+#gc{width:100%;max-width:360px;aspect-ratio:3/4;border-radius:16px;touch-action:manipulation;display:block;margin:0 auto;border:1px solid var(--line)}
+#board{margin-top:14px;line-height:1.9;font-size:16px}
+#board .win{font-family:var(--hand);font-size:20px;color:#ffd9b0}
+@media (max-width:480px){nav button{font-size:11px;padding:8px 2px}nav button b{font-size:20px}}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));
  background:rgba(24,9,40,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
 nav button{flex:1;max-width:150px;padding:8px 4px;border-radius:14px;font-size:14px;opacity:.65;transition:.25s}
@@ -101,7 +119,14 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
   </section>
 
   <section id="games">
-    <div class="card center"><h2>🎮 ألعاب</h2><p>شي يوم رح تفوتي تلاقي ألعاب هون :)</p></div>
+    <div class="card center">
+      <h2>🏮 رسالة من بيروت إلى حلب</h2>
+      <p class="note" id="gHint"></p>
+      <div id="route"><span id="rA">بيروت</span><div class="rb"><i id="rf"></i></div><span id="rB">حلب</span></div>
+      <canvas id="gc" width="720" height="960"></canvas>
+      <div class="center"><button class="btn" id="gStart">ابدأ</button></div>
+      <div id="board"></div>
+    </div>
   </section>
 
   <section id="ask">
@@ -125,6 +150,15 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
     </div>
   </section>
 
+  <section id="ig">
+    <div class="card mineOnly" hidden>
+      <input class="ti" id="igUrl" type="url" dir="ltr" placeholder="رابط الفيديو من إنستغرام">
+      <textarea id="igNote" maxlength="1000" placeholder="رسالة على الفيديو (اختياري)" style="min-height:70px"></textarea>
+      <div class="center"><button class="btn" id="igBtn">نشر</button></div>
+    </div>
+    <div id="igList"></div>
+  </section>
+
   <section id="me">
     <div class="card"><h2 id="meTitle"></h2><p id="meText"></p></div>
     <div class="card mineOnly" hidden>
@@ -141,6 +175,7 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
   <button data-tab="home" class="on"><b>🌅</b>يوميات (هي)</button>
   <button data-tab="games"><b>🎮</b>ألعاب</button>
   <button data-tab="ask"><b>💭</b>شو حابب أقلك</button>
+  <button data-tab="ig"><b>📸</b>إنستغرام</button>
   <button data-tab="me"><b>📓</b>يوميات (هو)</button>
 </nav>
 </div>
@@ -244,47 +279,244 @@ async function markSeen(ref) {
   try { await pushRow(await seal(KEY, { type: 'seen', text: '', ref, t: Date.now() })); await refresh(); }
   catch (e) { sending.delete(ref); }
 }
-let moveMap = new Map(); const openIds = new Set();
+let moveMap = new Map(), edits = new Map(), dels = new Set(), seenAt = new Map(), editing = false; const openIds = new Set();
 const KINDS = ['her', 'toHer', 'toHim', 'journal'], eff = p => moveMap.get(msgId(p)) || p.type;
+const COLORS = ['', '#ff6b8b', '#ffa24d', '#ffd36e', '#7be0a8', '#6ec6ff', '#b48cff', '#ff9ad5'];
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtT = t => new Date(t).toLocaleString('ar-LB', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtFull = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'), h = d.getHours();
+  return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' · ' + (h % 12 || 12) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ' ' + (h < 12 ? 'صباحاً' : 'مساءً'); };
+const view = p => { const e = edits.get(msgId(p)) || {}; return { text: e.body ?? p.text, date: e.date ?? p.t, color: e.color ?? '', url: e.url ?? p.url ?? '', edited: e.body !== undefined }; };
 function dateTitle(t) {                                     // مثال: الاثنين شهر 12 يوم 7
   const d = new Date(t);
   return d.toLocaleDateString('ar-LB', { weekday: 'long' }) + ' شهر ' + (d.getMonth() + 1) + ' يوم ' + d.getDate();
 }
+function igUrl(u) {                                          // بيقبل روابط إنستغرام فقط
+  u = (u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try { const x = new URL(u); return /(^|\.)instagram\.com$|^instagr\.am$/.test(x.hostname) ? 'https://' + x.host + x.pathname + x.search : ''; } catch (e) { return ''; }
+}
+function colorRow(id, cur) {                                  // سميرة بتغيّر لون رسايلها هي
+  const w = el('div'); w.appendChild(el('div', 'fmeta', 'لون الرسالة'));
+  const sw = el('div', 'sw');
+  COLORS.forEach(cl => {
+    const b = el('button', (cl ? '' : 'none') + (cl === cur ? ' on' : '')); if (cl) b.style.background = cl;
+    b.onclick = async () => { try { await postOp({ type: 'edit', ref: id, color: cl }); } catch (e) { toast('ما قدرت'); } }; sw.appendChild(b);
+  });
+  w.appendChild(sw); return w;
+}
+async function postOp(o) { await pushRow(await seal(KEY, { text: '', t: Date.now(), ...o })); await refresh(); }
+
+/* ---- تعديل/حذف (لصاحب الموقع فقط): بتنكتب كعمليات مشفّرة جديدة ---- */
+function actionsRow(body, p, v, opts) {
+  const row = el('div', 'acts'), eb = el('button', 'mv', '✏️ تعديل'), db = el('button', 'mv', '🗑 حذف');
+  eb.onclick = () => editor(body, p, v, opts);
+  db.onclick = async () => {
+    if (!confirm('بدك تحذف هالرسالة؟')) return;
+    try { await postOp({ type: 'del', ref: msgId(p) }); toast('انحذفت ✓'); } catch (e) { toast('ما قدرت أحذف'); }
+  };
+  row.append(eb, db); return row;
+}
+function editor(body, p, v, opts) {
+  editing = true; body.innerHTML = ''; body.classList.add('ed');
+  let url = null, color = v.color;
+  if (opts.url) { url = el('input', 'ti'); url.type = 'url'; url.dir = 'ltr'; url.value = v.url; url.placeholder = 'رابط إنستغرام'; body.appendChild(url); }
+  const ta = el('textarea'); ta.value = v.text; ta.maxLength = 4000; body.appendChild(ta);
+  body.appendChild(el('label', '', 'التاريخ (بيصير عنوان الرسالة)'));
+  const dt = el('input', 'ti'); dt.type = 'date'; dt.value = ymd(v.date); body.appendChild(dt);
+  body.appendChild(el('label', '', 'اللون'));
+  const sw = el('div', 'sw');
+  COLORS.forEach(cl => {
+    const b = el('button', (cl ? '' : 'none') + (cl === color ? ' on' : '')); if (cl) b.style.background = cl;
+    b.onclick = () => { color = cl; [...sw.children].forEach(x => x.classList.toggle('on', x === b)); }; sw.appendChild(b);
+  });
+  body.appendChild(sw);
+  const row = el('div', 'acts'), save = el('button', 'btn', 'حفظ'), cancel = el('button', 'btn ghost', 'إلغاء');
+  cancel.onclick = () => { editing = false; render(); };
+  save.onclick = async () => {
+    const o = { type: 'edit', ref: msgId(p) }, txt = ta.value.trim();
+    if (!txt && !opts.url) return toast('الرسالة فاضية');
+    if (txt !== v.text) o.body = txt;
+    if (dt.value && dt.value !== ymd(v.date)) {                       // بنحافظ على الساعة، وبنغيّر اليوم فقط
+      const [Y, M, D] = dt.value.split('-').map(Number), old = new Date(v.date);
+      o.date = new Date(Y, M - 1, D, old.getHours(), old.getMinutes(), old.getSeconds()).getTime();
+    }
+    if (color !== v.color) o.color = color;
+    if (url) { const nu = igUrl(url.value); if (!nu) return toast('رابط إنستغرام مش صحيح'); if (nu !== v.url) o.url = nu; }
+    save.disabled = true;
+    try { if (Object.keys(o).length > 2) await postOp(o); editing = false; render(); toast('انحفظ ✓'); }
+    catch (e) { toast('ما قدرت أحفظ'); save.disabled = false; }
+  };
+  row.append(save, cancel); body.appendChild(row);
+}
+
+/* ---- بطاقة وبمراقبة «انشافت» ---- */
+function metaLine(p, byHer, id) {
+  const m = el('div', 'fmeta');
+  if (byHer) m.textContent = 'كتبتها هي: ' + fmtFull(p.t);
+  else m.textContent = 'كتبتها: ' + fmtFull(p.t) + ' · ' + (seenAt.has(id) ? 'شافتها: ' + fmtFull(seenAt.get(id)) : 'لسا ما شافتها');
+  return m;
+}
+function watchSeen(c, p, byHer, id, isOpen) {
+  const mineMsg = p.d ? p.d === DEV : byHer === (role !== 'm');   // كاتب الرسالة هو هالجهاز؟
+  const watch = !mineMsg && !seenSet.has(id); if (watch) c.dataset.ref = id;
+  if (watch && isOpen) io.observe(c);
+  return watch;
+}
 function draw(box, type, emptyText) {
   box.innerHTML = '';
-  const items = posts.filter(p => KINDS.includes(p.type) && eff(p) === type).sort((a, b) => b.t - a.t);
+  const items = posts.filter(p => KINDS.includes(p.type) && eff(p) === type && !dels.has(msgId(p)))
+    .sort((a, b) => view(b).date - view(a).date);
   if (!items.length) { if (emptyText) box.appendChild(el('div', 'empty', emptyText)); return; }
   items.forEach(p => {
-    const byHer = type === 'her' || type === 'toHim', id = msgId(p), isOpen = openIds.has(id);
+    const byHer = type === 'her' || type === 'toHim', id = msgId(p), v = view(p), isOpen = openIds.has(id);
     const c = el('div', 'card faq' + (byHer ? '' : ' mine') + (seenSet.has(id) ? ' seen' : '') + (isOpen ? ' open' : ''));
-    const h = el('button', 'fh'); h.append(el('span', '', dateTitle(p.t)), el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
-    const body = el('div', 'fb'); body.appendChild(el('p', '', p.text));
-    if (role === 'm' && p.type === 'toHer' && type === 'toHer') {   // تصحيح رسالة انكتبت قبل فصل الأدوار
-      const mv = el('button', 'mv', 'هاي مش مني، هي كتبتها');
-      mv.onclick = async () => {
-        if (!confirm('بدك تنقلها لعمود «من هي إلى هو»؟')) return;
-        try { await pushRow(await seal(KEY, { type: 'move', text: '', ref: id, to: 'toHim', t: Date.now() })); await refresh(); toast('انتقلت ✓'); } catch (e) { toast('ما قدرت'); }
-      };
-      body.appendChild(mv);
+    if (v.color) c.style.background = rgba(v.color, .38);
+    const h = el('button', 'fh'); h.append(el('span', '', dateTitle(v.date)), el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
+    const body = el('div', 'fb'); body.appendChild(el('p', '', v.text));
+    if (byHer && v.edited) body.appendChild(el('div', 'fmeta', '✏️ عدّلها صاحب الموقع'));   // شفافية: تعديل كلام سميرة بيبيّن للاتنين
+    if (role === 'm') body.appendChild(metaLine(p, byHer, id));
+    else if (byHer) body.appendChild(colorRow(id, v.color));
+    if (role === 'm') {
+      body.appendChild(actionsRow(body, p, v, {}));
+      if (p.type === 'toHer' && type === 'toHer') {                // تصحيح رسالة انكتبت قبل فصل الأدوار
+        const mv = el('button', 'mv', 'هاي مش مني، هي كتبتها'); mv.style.marginTop = '8px';
+        mv.onclick = async () => { if (confirm('بدك تنقلها لعمود «من هي إلى هو»؟')) try { await postOp({ type: 'move', ref: id, to: 'toHim' }); toast('انتقلت ✓'); } catch (e) { toast('ما قدرت'); } };
+        body.appendChild(mv);
+      }
     }
-    c.append(h, body); box.appendChild(c);
-    const mineMsg = p.d ? p.d === DEV : byHer === (role !== 'm');   // كاتب الرسالة هو هالجهاز؟ (الرسائل القديمة بدون بصمة: حسب الدور)
-    const watch = !mineMsg && !seenSet.has(id); if (watch) c.dataset.ref = id;
-    if (watch && isOpen) io.observe(c);                           // بتنحسب «انشافت» بس لما تنفتح وتضل ظاهرة
+    c.appendChild(h); c.appendChild(body); box.appendChild(c);
+    const watch = watchSeen(c, p, byHer, id, isOpen);
     h.onclick = () => {
       const o = c.classList.toggle('open'); h.setAttribute('aria-expanded', o); o ? openIds.add(id) : openIds.delete(id);
       if (watch) { if (o) io.observe(c); else { io.unobserve(c); clearTimeout(c._t); c._t = 0; } }
     };
   });
 }
+function drawInsta(box) {
+  box.innerHTML = '';
+  const items = posts.filter(p => p.type === 'insta' && !dels.has(msgId(p))).sort((a, b) => view(b).date - view(a).date);
+  if (!items.length) { box.appendChild(el('div', 'empty', 'لسا ما في شي')); return; }
+  items.forEach(p => {
+    const id = msgId(p), v = view(p), c = el('div', 'card mine' + (seenSet.has(id) ? ' seen' : ''));
+    if (v.color) c.style.background = rgba(v.color, .38);
+    c.appendChild(el('h2', '', dateTitle(v.date)));
+    const href = igUrl(v.url);
+    if (href) {
+      const a = el('a', 'igtile'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.append(el('i', '', '▶'), el('span', '', 'افتح الفيديو على إنستغرام'));
+      const mineMsg = p.d ? p.d === DEV : role === 'm';
+      if (!mineMsg) a.addEventListener('click', () => markSeen(id));     // فتح الفيديو = «شافته»
+      c.appendChild(a);
+    }
+    const body = el('div'); if (v.text) body.appendChild(el('p', '', v.text)); c.appendChild(body);
+    if (role === 'm') {
+      c.appendChild(el('div', 'fmeta', 'نشرته: ' + fmtFull(p.t) + ' · ' + (seenAt.has(id) ? 'فتحته: ' + fmtFull(seenAt.get(id)) : 'لسا ما فتحته')));
+      body.appendChild(actionsRow(body, p, v, { url: true }));
+    }
+    box.appendChild(c);
+  });
+}
 function render() {
+  if (editing) return;                                        // ما نعيد الرسم وأنت عم تعدّل
   io.disconnect();
-  seenSet = new Set(posts.filter(p => p.type === 'seen' && p.ref).map(p => p.ref));
+  seenSet = new Set(); seenAt = new Map();
+  posts.filter(p => p.type === 'seen' && p.ref).forEach(p => { seenSet.add(p.ref); seenAt.set(p.ref, Math.min(seenAt.get(p.ref) ?? Infinity, p.t)); });
   moveMap = new Map(); posts.filter(p => p.type === 'move' && p.ref && p.to).forEach(p => moveMap.set(p.ref, p.to));
+  dels = new Set(posts.filter(p => p.type === 'del' && p.ref).map(p => p.ref));
+  edits = new Map();
+  posts.filter(p => p.type === 'edit' && p.ref).sort((a, b) => a.t - b.t).forEach(e => {
+    const o = edits.get(e.ref) || {}; ['body', 'date', 'color', 'url'].forEach(k => { if (e[k] !== undefined) o[k] = e[k]; }); edits.set(e.ref, o);
+  });
   draw($('herList'), 'her', '');
   draw($('toHerList'), 'toHer', 'لسا ما في شي');
   draw($('toHimList'), 'toHim', 'لسا ما في شي');
   draw($('journalList'), 'journal', 'لسا ما في مداخل جديدة.');
+  drawInsta($('igList'));
+  renderBoard();
+}
+
+/* ---------- اللعبة: «رسالة من بيروت إلى حلب» — نتيجة كل واحد بتنحفظ، والأعلى بيربح ---------- */
+const bestOf = who => posts.filter(p => p.type === 'score' && p.who === who).reduce((m, p) => Math.max(m, p.score | 0), 0);
+function renderBoard() {
+  const h = bestOf('g'), m = bestOf('m'), b = $('board'); if (!b) return;
+  const hl = posts.filter(p => p.type === 'score' && p.who === 'g').map(p => p.t).sort((x, y) => y - x)[0];
+  const ml = posts.filter(p => p.type === 'score' && p.who === 'm').map(p => p.t).sort((x, y) => y - x)[0];
+  b.innerHTML = '';
+  b.appendChild(el('div', '', 'هي: ' + (h ? h + ' كم' : 'لسا ما لعبت') + (hl ? ' (' + fmtT(hl) + ')' : '')));
+  b.appendChild(el('div', '', 'هو: ' + (m ? m + ' كم' : 'لسا ما لعب') + (ml ? ' (' + fmtT(ml) + ')' : '')));
+  if (h || m) b.appendChild(el('div', 'win', h === m ? 'تعادل 🤝' : (h > m ? 'هي متقدمة بـ ' + (h - m) + ' كم 🏆' : 'هو متقدم بـ ' + (m - h) + ' كم 🏆')));
+}
+let gameReady = false;
+function initGame() {
+  if (gameReady) return; gameReady = true;
+  const cv = $('gc'), g = cv.getContext('2d'), W = 360, H = 480, GAP = 150, PW = 56, BX = 90, R = 12, LEG = 350;
+  g.scale(2, 2);
+  $('gHint').textContent = (role === 'm' ? 'اضغط' : 'اضغطي') + ' على الشاشة (أو Space) لتطيّر الفانوس. كل بوابة بتعدّيها = 10 كم من بيروت لحلب. أعلى مسافة بتربح، وما لازم نلعب بنفس الوقت.';
+  let run = false, y = H / 2, vy = 0, pipes = [], score = 0, spawn = 0, last = 0, banner = '', bannerT = 0, over = false;
+  const best = () => bestOf(role === 'm' ? 'm' : 'g');
+  function progress() {
+    const leg = Math.floor(score / LEG), within = score % LEG, back = leg % 2 === 1;
+    $('rf').style.width = (within / LEG * 100) + '%'; $('rA').textContent = back ? 'حلب' : 'بيروت'; $('rB').textContent = back ? 'بيروت' : 'حلب';
+  }
+  function flap() { if (run) vy = -285; }
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); flap(); });
+  addEventListener('keydown', e => { if (e.code === 'Space' && run && $('games').classList.contains('on')) { e.preventDefault(); flap(); } });
+  function scene() {
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#2c1544'); sky.addColorStop(.55, '#b5507f'); sky.addColorStop(1, '#ffa24d');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const sun = g.createRadialGradient(250, 380, 4, 250, 380, 80); sun.addColorStop(0, '#fff6cf'); sun.addColorStop(.4, 'rgba(255,197,110,.7)'); sun.addColorStop(1, 'rgba(255,150,80,0)');
+    g.fillStyle = sun; g.fillRect(0, 280, W, 200);
+    g.fillStyle = '#4a2468'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 20) g.lineTo(x, H - 40 - 18 * Math.sin(x / 55)); g.lineTo(W, H); g.fill();
+  }
+  function lantern() {
+    const gl = g.createRadialGradient(BX, y, 2, BX, y, 34); gl.addColorStop(0, 'rgba(255,230,150,.95)'); gl.addColorStop(1, 'rgba(255,170,80,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(BX, y, 34, 0, 7); g.fill();
+    g.fillStyle = '#ffb347'; g.beginPath(); g.roundRect(BX - 10, y - 13, 20, 26, 6); g.fill();
+    g.fillStyle = '#fff4c4'; g.beginPath(); g.arc(BX, y, 5, 0, 7); g.fill();
+  }
+  function pillars() {
+    pipes.forEach(p => {
+      const top = p.gy - GAP / 2, bot = p.gy + GAP / 2;
+      g.fillStyle = 'rgba(255,233,207,.9)';
+      g.beginPath(); g.roundRect(p.x, -20, PW, top + 20, 10); g.fill();
+      g.beginPath(); g.roundRect(p.x, bot, PW, H - bot + 20, 10); g.fill();
+    });
+  }
+  function frame(msg) {
+    scene(); pillars(); lantern();
+    g.fillStyle = '#fff'; g.font = '700 28px Tajawal, sans-serif'; g.textAlign = 'center'; g.fillText(score + ' كم', W / 2, 44);
+    const t = msg || (bannerT > 0 ? banner : '');
+    if (t) { g.font = '700 22px Tajawal, sans-serif'; g.fillStyle = 'rgba(20,8,32,.6)'; g.fillRect(20, H / 2 - 40, W - 40, 56); g.fillStyle = '#ffe9cf'; g.fillText(t, W / 2, H / 2 - 4); }
+  }
+  async function end() {
+    run = false; over = true; frame('انتهت: ' + score + ' كم'); $('gStart').hidden = false; $('gStart').textContent = 'العب مرة تانية';
+    if (score > 0 && score > best()) {
+      try { await postOp({ type: 'score', who: role === 'm' ? 'm' : 'g', score }); toast('رقم جديد 🏆 ' + score + ' كم'); } catch (e) { toast('ما قدرت أحفظ النتيجة'); }
+    }
+  }
+  function tick(now) {
+    if (!run) return;
+    if (!$('games').classList.contains('on')) { last = now; requestAnimationFrame(tick); return; }
+    const dt = Math.min((now - last) / 1000, .04); last = now;
+    const sp = Math.min(120 + score * .35, 210);
+    vy += 900 * dt; y += vy * dt; spawn -= dt; bannerT -= dt;
+    if (spawn <= 0) { pipes.push({ x: W + 10, gy: 110 + Math.random() * (H - 240), pass: false }); spawn = 205 / sp; }
+    let dead = y < R || y > H - R;
+    pipes.forEach(p => {
+      p.x -= sp * dt;
+      if (BX + R > p.x && BX - R < p.x + PW && (y - R < p.gy - GAP / 2 || y + R > p.gy + GAP / 2)) dead = true;
+      if (!p.pass && p.x + PW < BX - R) {
+        p.pass = true; score += 10; progress();
+        if (score % LEG === 0) { banner = (score / LEG) % 2 ? 'وصل الفانوس لحلب 🌅' : 'رجع لبيروت 🌊'; bannerT = 2.2; }
+      }
+    });
+    pipes = pipes.filter(p => p.x > -PW - 10);
+    if (dead) return end();
+    frame(); requestAnimationFrame(tick);
+  }
+  $('gStart').onclick = () => { y = H / 2; vy = 0; pipes = []; score = 0; spawn = .6; banner = ''; bannerT = 0; over = false; progress(); run = true; $('gStart').hidden = true; last = performance.now(); requestAnimationFrame(tick); };
+  scene(); lantern(); g.fillStyle = '#fff'; g.font = '700 22px Tajawal, sans-serif'; g.textAlign = 'center'; g.fillText('جاهز؟', W / 2, H / 2); progress();
 }
 
 /* ---------- فتح الموقع ---------- */
@@ -295,6 +527,7 @@ function showApp() {
   $('writeBox').placeholder = 'اكتبي هون...';
   document.querySelectorAll('.mineOnly').forEach(x => x.hidden = role !== 'm');
   document.querySelectorAll('.herOnly').forEach(x => x.hidden = role === 'm');
+  initGame();
   const wb = $('writeBox'); wb.value = ls.get('draft', ''); wb.oninput = () => ls.set('draft', wb.value);
   clearInterval(pollT);
   pollT = setInterval(() => { if (!document.hidden && KEY) refresh().catch(() => {}); }, CONFIG.pollSeconds * 1000);
@@ -340,6 +573,13 @@ async function publish(type, text, title, btn, clear) {
 $('sendBtn').onclick = () => publish('her', $('writeBox').value, '', $('sendBtn'), () => { $('writeBox').value = ''; ls.del('draft'); });
 $('toHimBtn').onclick = () => publish('toHim', $('toHimBox').value, '', $('toHimBtn'), () => $('toHimBox').value = '');
 $('askBtn').onclick = () => publish('toHer', $('askBox').value, '', $('askBtn'), () => $('askBox').value = '');
+$('igBtn').onclick = async () => {
+  const u = igUrl($('igUrl').value); if (!u) return toast('حط رابط إنستغرام صحيح');
+  $('igBtn').disabled = true;
+  try { await pushRow(await seal(KEY, { type: 'insta', url: u, text: $('igNote').value.trim(), t: Date.now(), d: DEV })); $('igUrl').value = ''; $('igNote').value = ''; await refresh(); toast('انحفظ ✓'); }
+  catch (e) { toast('ما قدرت أحفظ'); }
+  $('igBtn').disabled = false;
+};
 $('jBtn').onclick = () => publish('journal', $('jBox').value, '', $('jBtn'), () => { $('jBox').value = ''; });
 
 /* ---------- غبار مضيء بالخلفية ---------- */
