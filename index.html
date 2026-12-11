@@ -31,7 +31,7 @@ section.on{display:block}
 .card h3{font-size:18px;margin-bottom:4px}
 .card p{line-height:1.85;font-size:17px;white-space:pre-line}
 .date{font-size:13px;opacity:.65;margin-bottom:4px}
-.btn{display:inline-block;margin-top:12px;padding:10px 22px;border-radius:99px;background:var(--amber);color:var(--plum);font-weight:700;font-size:16px;transition:.2s}
+.btn{touch-action:manipulation;display:inline-block;margin-top:12px;padding:10px 22px;border-radius:99px;background:var(--amber);color:var(--plum);font-weight:700;font-size:16px;transition:.2s}
 .btn:active{transform:scale(.96)}
 .btn:disabled{opacity:.5}
 .btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--cream)}
@@ -68,13 +68,6 @@ body{padding-top:18px}
 .igtile{display:flex;align-items:center;justify-content:center;gap:10px;height:150px;border-radius:14px;margin-top:8px;color:#fff;text-decoration:none;font-weight:700;font-size:17px;
  background:linear-gradient(135deg,#833ab4,#fd1d1d 55%,#fcb045)}
 .igtile i{font-style:normal;font-size:34px}
-#route{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 6px}
-#route .rb{flex:1;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
-#route .rb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffa24d,#f0709a);transition:width .3s}
-#gc{width:100%;max-width:360px;aspect-ratio:3/4;border-radius:16px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;margin:0 auto;border:1px solid var(--line)}
-.btn{touch-action:manipulation}
-#board{margin-top:14px;line-height:1.9;font-size:16px}
-#board .win{font-family:var(--hand);font-size:20px;color:#ffd9b0}
 @media (max-width:480px){nav button{font-size:11px;padding:8px 2px}nav button b{font-size:20px}}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));
  background:rgba(24,9,40,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
@@ -120,10 +113,21 @@ nav button.on{opacity:1;background:rgba(255,162,77,.22)}
   </section>
 
   <section id="games">
-    <div class="card center">
-      <canvas id="gc" width="720" height="960"></canvas>
-      <div class="center"><button class="btn" id="gStart">ابدأ</button></div>
-      <div id="board"></div>
+    <div class="card herOnly" hidden>
+      <h2>اقترحي لعبة 🎮</h2>
+      <p>بدي نحط لعبة على الموقع، بس بدها تكون لعبة بتحبيها إنتِ. اقترحي لي وحدة، وأنا بعملها وبضيفها. اشرحيلي فكرتها بالتفصيل (مش كلمتين) حتى أعرف شو لازم أعمل:
+• شو فكرة اللعبة؟ ممكن تكون لعبة بتعرفيها، أو فكرة من راسك.
+• كيف بتنلعب على الهاتف؟ بالسحب، بالضغط، بالكتابة، باختيار أجوبة...
+• شو الهدف؟ وكيف بتربحي أو بتجيبي نقاط؟
+• كيف بتتخيلي شكلها؟ الألوان، الجو، الشخصيات، أي شي.
+• ليش بتحبيها؟ أو بتشبه أي لعبة تانية؟</p>
+      <input class="ti" id="gName" maxlength="80" placeholder="اسم اللعبة">
+      <textarea id="gIdea" maxlength="4000" placeholder="اشرحيها هون بالتفصيل..." style="min-height:200px"></textarea>
+      <div class="center"><button class="btn" id="gSend">إرسال الاقتراح</button></div>
+    </div>
+    <div class="mineOnly" hidden>
+      <div class="card"><h2>اقتراحات الألعاب</h2></div>
+      <div id="gameIdeas"></div>
     </div>
   </section>
 
@@ -191,7 +195,6 @@ const CONFIG = {
   /* 🔐 بصمة كلمة السر: نص مشفّر بكلمة السر الصحيحة. أي كلمة غيرها ما بتفكّه فالموقع ما بيفتح.
      لتغيير كلمة السر لازم تولّد بصمة جديدة (قلّي وبحسبها لك). */
 
-  gameWords: ['كل شي رح يمرّ', 'الحلو جاي', 'كمّل', 'في ضو بآخر الطريق', 'مش لحالك', 'خطوة خطوة'],   // بتظهر وقت تلقط النجوم
   me: { title: "يوميات (هو)", text: "مكان بحب أكتب فيه عن يومي، حياتي، أفكاري، وكل شي بدي أحكيه." }
 };
 /* ===================================================================== */
@@ -432,138 +435,23 @@ function render() {
   draw($('toHimList'), 'toHim', 'لسا ما في شي');
   draw($('journalList'), 'journal', 'لسا ما في مداخل جديدة.');
   drawInsta($('igList'));
-  renderBoard();
+  drawIdeas($('gameIdeas'));
 }
 
-/* ---------- اللعبة: «رسالة من بيروت إلى حلب» — نتيجة كل واحد بتنحفظ، والأعلى بيربح ---------- */
-const bestOf = who => posts.filter(p => p.type === 'score' && p.who === who).reduce((m, p) => Math.max(m, p.score | 0), 0);
-function renderBoard() {
-  const h = bestOf('g'), m = bestOf('m'), b = $('board'); if (!b) return;
-  const hl = posts.filter(p => p.type === 'score' && p.who === 'g').map(p => p.t).sort((x, y) => y - x)[0];
-  const ml = posts.filter(p => p.type === 'score' && p.who === 'm').map(p => p.t).sort((x, y) => y - x)[0];
-  b.innerHTML = '';
-  b.appendChild(el('div', '', 'هي: ' + (h ? h + ' كم' : 'لسا ما لعبت') + (hl ? ' (' + fmtT(hl) + ')' : '')));
-  b.appendChild(el('div', '', 'هو: ' + (m ? m + ' كم' : 'لسا ما لعب') + (ml ? ' (' + fmtT(ml) + ')' : '')));
-  if (h || m) b.appendChild(el('div', 'win', h === m ? 'تعادل 🤝' : (h > m ? 'هي متقدمة بـ ' + (h - m) + ' كم 🏆' : 'هو متقدم بـ ' + (m - h) + ' كم 🏆')));
-}
-let gameReady = false;
-function initGame() {
-  if (gameReady) return; gameReady = true;
-  const cv = $('gc'), g = cv.getContext('2d'), W = 360, H = 480, LY = H - 90, R = 13, ROUTE = 380;
-  const NAMES = ['بيروت', 'البحر', 'جبال لبنان', 'الحدود', 'سهل حمص', 'حلب'], STEP = ROUTE / NAMES.length;
-  g.scale(2, 2);
-  let run = false, x = W / 2, items = [], parts = [], km = 0, stars = 0, lives = 3, inv = 0, spawn = 0, last = 0, tm = 0, scroll = 0;
-  let banner = '', bannerT = 0, wish = '', wishT = 0, flash = 0, stageKey = '', keys = 0, px = null;
-  const score = () => Math.floor(km) + stars * 5, best = () => bestOf(role === 'm' ? 'm' : 'g');
-  const lerp = (a, b, k) => a + (b - a) * k, mix = (c1, c2, k) => c1.map((v, i) => Math.round(lerp(v, c2[i], k)));
-  const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
-
-  /* التحكم: بتسحب إصبعك يمين ويسار (بأي مكان على اللعبة). ما في ضغط ولا تكبير */
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {} px = e.clientX; });
-  cv.addEventListener('pointermove', e => {
-    if (px == null || !run) return; e.preventDefault();
-    x += (e.clientX - px) * (W / cv.getBoundingClientRect().width) * 1.3; px = e.clientX; x = Math.max(R, Math.min(W - R, x));
+/* ---------- اقتراحات الألعاب (بتظهر لصاحب الموقع بس) ---------- */
+function drawIdeas(box) {
+  if (!box) return; box.innerHTML = '';
+  const items = posts.filter(p => p.type === 'gameIdea' && !dels.has(msgId(p))).sort((a, b) => b.t - a.t);
+  if (!items.length) { box.appendChild(el('div', 'empty', 'لسا ما في اقتراحات')); return; }
+  items.forEach(p => {
+    const id = msgId(p), isOpen = openIds.has(id), c = el('div', 'card faq mine' + (isOpen ? ' open' : ''));
+    const h = el('button', 'fh'); h.append(el('span', '', p.title || 'لعبة بدون اسم'), el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
+    const body = el('div', 'fb'); body.appendChild(el('p', '', p.text)); body.appendChild(el('div', 'fmeta', 'اقترحتها هي: ' + fmtFull(p.t)));
+    const db = el('button', 'mv', '🗑 حذف');
+    db.onclick = async () => { if (!confirm('بدك تحذف هالاقتراح؟')) return; try { await postOp({ type: 'del', ref: id }); toast('انحذف ✓'); } catch (e) { toast('ما قدرت أحذف'); } };
+    body.appendChild(db); c.append(h, body); box.appendChild(c);
+    h.onclick = () => { const o = c.classList.toggle('open'); h.setAttribute('aria-expanded', o); o ? openIds.add(id) : openIds.delete(id); };
   });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, () => { px = null; }));
-  addEventListener('keydown', e => { if (e.key === 'ArrowLeft') keys = -1; if (e.key === 'ArrowRight') keys = 1; });
-  addEventListener('keyup', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') keys = 0; });
-
-  function leg() { const l = Math.floor(km / ROUTE), w = km % ROUTE, back = l % 2 === 1, i = Math.min(NAMES.length - 1, Math.floor(w / STEP)); return { l, w, back, i, name: back ? NAMES[NAMES.length - 1 - i] : NAMES[i] }; }
-  function say(t) { banner = t; bannerT = 2.2; }
-
-  function sky() {
-    const L = leg(), q = L.back ? 1 - L.w / ROUTE : L.w / ROUTE;
-    const top = mix([44, 21, 68], [8, 6, 28], q), mid = mix([181, 80, 127], [42, 20, 80], q), bot = mix([255, 162, 77], [107, 58, 125], q);
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, rgb(top)); gr.addColorStop(.55, rgb(mid)); gr.addColorStop(1, rgb(bot));
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    g.fillStyle = `rgba(255,255,255,${.15 + q * .75})`;                                   // نجوم بتظهر كل ما بيطلع الليل
-    for (let i = 0; i < 26; i++) { const sx = (i * 97) % W, sy = (i * 53 + tm * 6) % (H * .6); g.fillRect(sx, sy, 1.6, 1.6); }
-    const sy = 300 + q * 190, sg = g.createRadialGradient(240, sy, 4, 240, sy, 90);
-    sg.addColorStop(0, '#fff6cf'); sg.addColorStop(.4, 'rgba(255,197,110,.7)'); sg.addColorStop(1, 'rgba(255,150,80,0)');
-    g.fillStyle = sg; g.fillRect(0, sy - 100, W, 200);
-    [['#4a2468', 38, .12, 55, 0], ['#341a4e', 24, .25, 40, 2]].forEach(([c, hh, sp, wl, ph]) => {
-      g.fillStyle = c; g.beginPath(); g.moveTo(0, H);
-      for (let px2 = 0; px2 <= W; px2 += 12) g.lineTo(px2, H - hh - 16 * Math.sin((px2 + scroll * sp) / wl + ph));
-      g.lineTo(W, H); g.fill();
-    });
-  }
-  function lantern() {
-    if (inv > 0 && Math.floor(inv * 10) % 2) return;
-    const y = LY + Math.sin(tm * 3) * 3, gl = g.createRadialGradient(x, y, 2, x, y, 38);
-    gl.addColorStop(0, 'rgba(255,230,150,.95)'); gl.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, 38, 0, 7); g.fill();
-    g.fillStyle = '#ffb347'; g.beginPath(); g.roundRect(x - 10, y - 14, 20, 28, 7); g.fill();
-    g.fillStyle = '#fff4c4'; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill();
-  }
-  function things() {
-    items.forEach(it => {
-      if (it.k === 'cloud') {
-        g.fillStyle = 'rgba(30,12,48,.92)';
-        [[0, 0, 1], [-.7, .25, .72], [.7, .25, .72]].forEach(([dx, dy, s]) => { g.beginPath(); g.arc(it.x + dx * it.r, it.y + dy * it.r, it.r * s, 0, 7); g.fill(); });
-      } else {
-        const gl = g.createRadialGradient(it.x, it.y, 1, it.x, it.y, 22); gl.addColorStop(0, 'rgba(255,240,170,1)'); gl.addColorStop(1, 'rgba(255,200,80,0)');
-        g.fillStyle = gl; g.beginPath(); g.arc(it.x, it.y, 22, 0, 7); g.fill();
-        g.fillStyle = '#fff3b0'; g.beginPath();
-        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 4.5 : 10; g.lineTo(it.x + Math.cos(a) * rr, it.y + Math.sin(a) * rr); }
-        g.fill();
-      }
-    });
-    parts.forEach(p => { g.fillStyle = `rgba(255,220,130,${Math.max(0, p.l)})`; g.beginPath(); g.arc(p.x, p.y, 2.2, 0, 7); g.fill(); });
-  }
-  function hud() {
-    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '700 26px Tajawal, sans-serif'; g.fillText(score() + ' كم', W / 2, 38);
-    g.font = '700 20px Tajawal, sans-serif'; g.textAlign = 'right'; g.fillStyle = '#ff7b94'; g.fillText('♥'.repeat(Math.max(0, lives)), W - 14, 34);
-    g.textAlign = 'left'; g.fillStyle = 'rgba(255,233,207,.85)'; g.font = '500 15px Tajawal, sans-serif'; g.fillText(leg().name, 14, 34);
-    g.textAlign = 'center';
-    if (bannerT > 0) { g.font = '700 22px Tajawal, sans-serif'; g.fillStyle = 'rgba(20,8,32,.6)'; g.fillRect(24, H / 2 - 62, W - 48, 50); g.fillStyle = '#ffe9cf'; g.fillText(banner, W / 2, H / 2 - 29); }
-    if (wishT > 0) { g.font = '500 19px Tajawal, sans-serif'; g.fillStyle = `rgba(255,241,201,${Math.min(1, wishT)})`; g.fillText(wish, W / 2, 80); }
-  }
-  function frame() {
-    g.save(); if (flash > 0) g.translate((Math.random() - .5) * 6, (Math.random() - .5) * 6);
-    sky(); things(); lantern(); hud(); g.restore();
-    if (flash > 0) { g.fillStyle = `rgba(255,60,80,${flash * .35})`; g.fillRect(0, 0, W, H); }
-  }
-  function burst(bx, by) { for (let i = 0; i < 10; i++) parts.push({ x: bx, y: by, vx: (Math.random() - .5) * 140, vy: (Math.random() - .5) * 140, l: 1 }); }
-
-  async function end() {
-    run = false; frame();
-    g.fillStyle = 'rgba(20,8,32,.7)'; g.fillRect(24, H / 2 - 50, W - 48, 70); g.fillStyle = '#ffe9cf'; g.textAlign = 'center'; g.font = '700 24px Tajawal, sans-serif'; g.fillText('وصلت ' + score() + ' كم', W / 2, H / 2 - 8);
-    $('gStart').hidden = false; $('gStart').textContent = 'العب مرة تانية';
-    if (score() > 0 && score() > best()) {
-      try { await postOp({ type: 'score', who: role === 'm' ? 'm' : 'g', score: score() }); toast('رقم جديد 🏆 ' + score() + ' كم'); } catch (e) { toast('ما قدرت أحفظ النتيجة'); }
-    }
-  }
-  function tick(now) {
-    if (!run) return;
-    if (document.hidden || !$('games').classList.contains('on')) { last = now; requestAnimationFrame(tick); return; }
-    const dt = Math.min((now - last) / 1000, .04); last = now; tm += dt;
-    const v = Math.min(110 + km * .25, 270);
-    if (keys) x = Math.max(R, Math.min(W - R, x + keys * 280 * dt));
-    scroll += v * dt; km += dt * (3 + v / 55);
-    spawn -= dt; inv = Math.max(0, inv - dt); bannerT -= dt; wishT -= dt; flash = Math.max(0, flash - dt * 3);
-    if (spawn <= 0) {
-      const star = Math.random() < .3;
-      items.push(star ? { k: 'star', x: 20 + Math.random() * (W - 40), y: -20, r: 12 } : { k: 'cloud', x: 26 + Math.random() * (W - 52), y: -30, r: 16 + Math.random() * 9 });
-      spawn = Math.max(.28, .75 - km / 900);
-    }
-    const ly = LY + Math.sin(tm * 3) * 3;
-    items.forEach(it => {
-      it.y += v * dt * (it.k === 'star' ? .9 : 1);
-      const d = Math.hypot(it.x - x, it.y - ly);
-      if (it.k === 'star' && d < R + 14) { it.dead = 1; stars++; burst(it.x, it.y); if (stars % 3 === 0) { wish = CONFIG.gameWords[(stars / 3 - 1) % CONFIG.gameWords.length | 0]; wishT = 2.4; } }
-      else if (it.k === 'cloud' && inv <= 0 && d < R + it.r * .8) { it.dead = 1; lives--; inv = 1.3; flash = 1; }
-    });
-    items = items.filter(it => !it.dead && it.y < H + 40);
-    parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt * 1.6; }); parts = parts.filter(p => p.l > 0);
-    const L = leg(), key = L.l + ':' + L.i;
-    if (key !== stageKey) { if (stageKey) say(L.i === 0 ? (L.back ? 'رجعنا بيروت 🌊' : 'وصلنا حلب 🌅') : L.name); stageKey = key; }
-    if (lives <= 0) return end();
-    frame(); requestAnimationFrame(tick);
-  }
-  $('gStart').onclick = () => {
-    x = W / 2; items = []; parts = []; km = 0; stars = 0; lives = 3; inv = 0; spawn = .5; tm = 0; scroll = 0; banner = ''; bannerT = 0; wishT = 0; flash = 0; stageKey = '';
-    run = true; $('gStart').hidden = true; last = performance.now(); requestAnimationFrame(tick);
-  };
-  frame(); g.fillStyle = 'rgba(20,8,32,.55)'; g.fillRect(24, H / 2 - 36, W - 48, 50); g.fillStyle = '#ffe9cf'; g.textAlign = 'center'; g.font = '700 22px Tajawal, sans-serif'; g.fillText('جاهز؟', W / 2, H / 2 - 4);
 }
 
 /* ---------- فتح الموقع ---------- */
@@ -574,7 +462,6 @@ function showApp() {
   $('writeBox').placeholder = 'اكتبي هون...';
   document.querySelectorAll('.mineOnly').forEach(x => x.hidden = role !== 'm');
   document.querySelectorAll('.herOnly').forEach(x => x.hidden = role === 'm');
-  initGame();
   const wb = $('writeBox'); wb.value = ls.get('draft', ''); wb.oninput = () => ls.set('draft', wb.value);
   clearInterval(pollT);
   pollT = setInterval(() => { if (!document.hidden && KEY) refresh().catch(() => {}); }, CONFIG.pollSeconds * 1000);
@@ -626,6 +513,15 @@ $('igBtn').onclick = async () => {
   try { await pushRow(await seal(KEY, { type: 'insta', url: u, text: $('igNote').value.trim(), t: Date.now(), d: DEV })); $('igUrl').value = ''; $('igNote').value = ''; await refresh(); toast('انحفظ ✓'); }
   catch (e) { toast('ما قدرت أحفظ'); }
   $('igBtn').disabled = false;
+};
+$('gSend').onclick = async () => {
+  const name = $('gName').value.trim(), txt = $('gIdea').value.trim();
+  if (!name) return toast('اكتبي اسم اللعبة');
+  if (txt.length < 80) return toast('اشرحي أكتر شوي 🙂 كيف بتنلعب وشو الهدف');
+  $('gSend').disabled = true;
+  try { await pushRow(await seal(KEY, { type: 'gameIdea', title: name, text: txt, t: Date.now(), d: DEV })); $('gName').value = ''; $('gIdea').value = ''; await refresh(); toast('وصلني اقتراحك 💛'); }
+  catch (e) { toast('ما قدرت أبعت، جرّبي مرة تانية'); }
+  $('gSend').disabled = false;
 };
 $('jBtn').onclick = () => publish('journal', $('jBox').value, '', $('jBtn'), () => { $('jBox').value = ''; });
 
