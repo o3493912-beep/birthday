@@ -273,7 +273,18 @@ async function logVisit() {
 function drawVisits() {
   const box = $('visits'); box.innerHTML = '';
   box.appendChild(el('div', 'fmeta', 'سجل فتح الموقع'));
-  const list = posts.filter(p => p.type === 'visit' && p.d !== DEV).sort((a, b) => b.t - a.t).slice(0, 50);
+  const cleared = Math.max(0, ...posts.filter(p => p.type === 'clearVisits').map(p => p.t));   // آخر مرة انحذف فيها السجل
+  const list = posts.filter(p => p.type === 'visit' && p.d !== DEV && p.t > cleared).sort((a, b) => b.t - a.t).slice(0, 50);
+  if (list.length) {
+    const del = el('button', 'mv', '🗑 حذف السجل');
+    del.onclick = async () => {
+      if (!confirm('بدك تحذف كل السجل؟')) return;
+      del.disabled = true;
+      try { await postOp({ type: 'clearVisits' }); toast('انحذف السجل ✓'); }
+      catch (e) { toast('ما قدرت أحذف'); del.disabled = false; }
+    };
+    box.appendChild(del);
+  }
   if (!list.length) box.appendChild(el('div', 'empty', 'لسا ما انفتح'));
   list.forEach(p => {
     const day = new Date(p.t).toLocaleDateString('ar-LB', { weekday: 'long' });
