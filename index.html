@@ -64,6 +64,8 @@ textarea:focus,input.ti:focus{outline:2px solid var(--amber)}
 .sw button{width:28px;height:28px;border-radius:50%;border:2px solid var(--line)}
 .sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--amber)}
 .sw button.none{background:repeating-linear-gradient(45deg,#444,#444 4px,#666 4px,#666 8px)}
+#visits{max-height:320px;overflow:auto;margin-top:18px}
+#visits p{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
 
 /* ===== حدود رسالتك: خيط ضوء دافئ بيدور ببطء جداً وبيخفت — آخر ضوء بنهاية الحكاية ===== */
 .endcard{border-color:rgba(236,205,160,.16);isolation:isolate}
@@ -132,6 +134,7 @@ nav button b{font-weight:400;margin-inline-end:8px;font-style:normal}
     </div>
   </div>
   <p class="lk"><button id="lockBtn">🔒 قفل وتسجيل خروج</button></p>
+  <div class="card mineOnly" id="visits" hidden></div>
 </main>
 <nav><button><b>🍂</b>The End of the Story</button></nav>
 </div>
@@ -251,6 +254,38 @@ function colorRow(id, cur) {                                  // سميرة بت
 }
 async function postOp(o) { await pushRow(await seal(KEY, { text: '', t: Date.now(), ...o })); await refresh(); }
 
+/* ---------- سجل فتح الموقع ---------- */
+async function deviceName() {
+  const ua = navigator.userAgent;
+  let model = '';
+  try { model = (await navigator.userAgentData?.getHighEntropyValues(['model']))?.model || ''; } catch (e) {}
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'جهاز غير معروف';
+  const br = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Edg/.test(ua) ? 'Edge'
+    : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return [os, model, br].filter(Boolean).join(' · ');
+}
+async function logVisit() {
+  if (role === 'm' || !KEY) return;                           // فتحاتك إنت ما بتتسجل
+  try { await pushRow(await seal(KEY, { type: 'visit', text: '', t: Date.now(), d: DEV, dev: await deviceName() })); }
+  catch (e) {}
+}
+function drawVisits() {
+  const box = $('visits'); box.innerHTML = '';
+  box.appendChild(el('div', 'fmeta', 'سجل فتح الموقع'));
+  const list = posts.filter(p => p.type === 'visit' && p.d !== DEV).sort((a, b) => b.t - a.t).slice(0, 50);
+  if (!list.length) box.appendChild(el('div', 'empty', 'لسا ما انفتح'));
+  list.forEach(p => {
+    const day = new Date(p.t).toLocaleDateString('ar-LB', { weekday: 'long' });
+    box.appendChild(el('p', '', `انفتح الموقع: ${day} ${fmtFull(p.t)}\n📱 ${p.dev || ''}`));
+  });
+}
+let hiddenAt = 0;                                             // إذا رجع عالصفحة بعد أكتر من دقيقة، بتنحسب فتحة جديدة
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 60000) logVisit();
+});
+
 /* ---- تعديل/حذف (لصاحب الموقع فقط): بتنكتب كعمليات مشفّرة جديدة ---- */
 function actionsRow(body, p, v) {
   const row = el('div', 'acts'), eb = el('button', 'mv', '✏️ تعديل'), db = el('button', 'mv', '🗑 حذف');
@@ -348,6 +383,7 @@ function render() {
   });
   draw($('toHerList'), 'toHer', 'لسا ما في شي');
   draw($('toHimList'), 'toHim', 'لسا ما في شي');
+  if (role === 'm') drawVisits();
 }
 
 /* ---------- فتح الموقع ---------- */
@@ -359,6 +395,7 @@ function showApp() {
   clearInterval(pollT);
   pollT = setInterval(() => { if (!document.hidden && KEY) refresh().catch(() => {}); }, CONFIG.pollSeconds * 1000);
   if (!CONFIG.endpoint) toast('وضع تجريبي: الكلام على هالجهاز بس');
+  logVisit();
 }
 
 async function tryUnlock(pass, remember, auto) {
