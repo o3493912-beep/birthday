@@ -66,6 +66,13 @@ textarea:focus,input.ti:focus{outline:2px solid var(--amber)}
 .sw button.none{background:repeating-linear-gradient(45deg,#444,#444 4px,#666 4px,#666 8px)}
 #visits{max-height:320px;overflow:auto;margin-top:18px}
 #visits p{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84;margin-inline-end:6px;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+#musicBox .trk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+#musicBox .tn{flex:1;text-align:start;unicode-bidi:plaintext;font-size:14px;padding:6px 0}
+#musicBox .tn.on{color:var(--amber);font-weight:700}
+#musicBox .acts{align-items:center;flex-wrap:wrap}
+#musicBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:6;width:40px;height:40px;border-radius:50%;background:rgba(18,8,12,.72);border:1px solid var(--line);font-size:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 
 /* ===== حدود رسالتك: خيط ضوء دافئ بيدور ببطء جداً وبيخفت — آخر ضوء بنهاية الحكاية ===== */
 .endcard{border-color:rgba(236,205,160,.16);isolation:isolate}
@@ -135,10 +142,17 @@ nav button b{font-weight:400;margin-inline-end:8px;font-style:normal}
   </div>
   <p class="lk"><button id="lockBtn">🔒 قفل وتسجيل خروج</button></p>
   <div class="card mineOnly" id="visits" hidden></div>
+  <div class="card mineOnly" id="musicBox" hidden>
+    <div class="fmeta">🎵 الموسيقى (إلك بس، إلا إذا فعّلت المشاركة)</div>
+    <div id="mList"></div>
+    <input class="ti" id="mUrl" dir="ltr" placeholder="حط رابط SoundCloud هون">
+    <div class="acts"><button class="btn" id="mAdd">إضافة</button><button class="btn ghost" id="mShare"></button></div>
+  </div>
 </main>
 <nav><button><b>🍂</b>The End of the Story</button></nav>
 </div>
 <div id="toast"></div>
+<button id="musicBtn" hidden aria-label="موسيقى">⏸</button>
 
 <script type="module">
 /* =====================================================================
@@ -188,9 +202,9 @@ async function fetchRows() {
   const r = await fetch(CONFIG.endpoint, { cache: 'no-store' });
   if (!r.ok) throw 0; const j = await r.json(); return Array.isArray(j) ? j : [];
 }
-async function pushRow(c) {
+async function pushRow(c, ka) {
   if (!CONFIG.endpoint) { const rows = ls.get('demoRows', []); rows.push({ c }); ls.set('demoRows', rows); return; }
-  await fetch(CONFIG.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: c });
+  await fetch(CONFIG.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: c, keepalive: !!ka });
 }
 
 /* ---------- الحالة ---------- */
@@ -207,7 +221,7 @@ async function refresh() {
     if (!cache.has(r.c)) cache.set(r.c, await open_(KEY, r.c));
     const p = cache.get(r.c); if (p) out.push(p);
   }
-  posts = out; render();
+  posts = out; render(); syncMusic();
   return { any, ok: out.length };
 }
 
@@ -254,7 +268,12 @@ function colorRow(id, cur) {                                  // سميرة بت
 }
 async function postOp(o) { await pushRow(await seal(KEY, { text: '', t: Date.now(), ...o })); await refresh(); }
 
-/* ---------- سجل فتح الموقع ---------- */
+/* ---------- جلسات الفتح (بتنكتب من جهتها، وبتبين عندك بس) ---------- */
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+const fmtDur = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ' س ' : '') + (h || m ? m + ' د ' : '') + x + ' ث'; };
+let SID = '', sessMap = new Map(), closeMap = new Map(), hiddenAt = 0, wasOpen = [];
+const openOid = new Map();
 async function deviceName() {
   const ua = navigator.userAgent;
   let model = '';
@@ -265,16 +284,70 @@ async function deviceName() {
     : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
   return [os, model, br].filter(Boolean).join(' · ');
 }
-async function logVisit() {
-  if (role === 'm' || !KEY) return;                           // فتحاتك إنت ما بتتسجل
-  try { await pushRow(await seal(KEY, { type: 'visit', text: '', t: Date.now(), d: DEV, dev: await deviceName() })); }
-  catch (e) {}
+const track = (o, ka) => (role === 'm' || !KEY) ? Promise.resolve()
+  : seal(KEY, { text: '', d: DEV, t: Date.now(), ...o }).then(c => pushRow(c, ka)).catch(() => {});
+async function logVisit() {                                   // فتحاتك إنت ما بتتسجل
+  if (role === 'm' || !KEY) return;
+  SID = newId(); const dev = await deviceName(); track({ type: 'visit', sid: SID, dev });
+}
+const beat = () => { if (SID && !document.hidden) track({ type: 'beat', sid: SID }); };
+setInterval(beat, 60000);                                     // نبضة كل دقيقة: منها بنعرف إذا أونلاين وقدّيش ضلت
+const endSession = () => { if (SID) track({ type: 'end', sid: SID }, true); };
+function logOpen(id, resume) {
+  if (role === 'm' || !KEY) return;
+  const oid = newId(); openOid.set(id, oid); track({ type: 'open', ref: id, oid, sid: SID, resume: !!resume });
+}
+function logClose(id) {
+  const oid = openOid.get(id); if (!oid) return;
+  openOid.delete(id); track({ type: 'close', oid }, true);
+}
+function goHidden() {
+  if (role === 'm' || !KEY || hiddenAt) return;
+  hiddenAt = Date.now(); wasOpen = [...openOid.keys()]; wasOpen.forEach(logClose); endSession();
+}
+function comeBack() {
+  if (!hiddenAt) return;
+  const away = Date.now() - hiddenAt, ids = wasOpen; hiddenAt = 0; wasOpen = [];
+  if (away > 60000) logVisit();                               // غابت أكتر من دقيقة = جلسة جديدة
+  else { beat(); ids.forEach(id => logOpen(id, true)); }
+}
+document.addEventListener('visibilitychange', () => document.hidden ? goHidden() : comeBack());
+addEventListener('pagehide', goHidden);
+
+function buildSessions() {
+  const m = new Map();
+  posts.filter(p => ['visit', 'beat', 'end'].includes(p.type) && p.d !== DEV).forEach(p => {
+    const sid = p.sid || ('v' + p.t);
+    let x = m.get(sid); if (!x) { x = { sid, start: Infinity, dev: '', last: 0, lastT: 0, lastType: '', legacy: !p.sid }; m.set(sid, x); }
+    if (p.type === 'visit') { x.start = Math.min(x.start, p.t); x.dev = p.dev || x.dev; }
+    if (p.t >= x.lastT) { x.lastT = p.t; x.lastType = p.type; }
+    x.last = Math.max(x.last, p.t);
+  });
+  m.forEach(x => { if (x.start === Infinity) x.start = x.last; x.online = !x.legacy && x.lastType !== 'end' && Date.now() - x.lastT < 130000; });
+  return m;
+}
+function openStats(id) {
+  const rows = []; let clicks = 0, total = 0, live = false;
+  posts.filter(p => p.type === 'open' && p.ref === id).sort((a, b) => a.t - b.t).forEach(o => {
+    if (!o.resume) clicks++;
+    let end = closeMap.get(o.oid), ongoing = false; const x = sessMap.get(o.sid);
+    if (end == null) { if (x && x.online) { end = Date.now(); ongoing = true; live = true; } else end = Math.max(o.t, x ? x.last : o.t); }
+    const dur = Math.max(0, end - o.t); total += dur; rows.push({ t: o.t, dur, ongoing, resume: !!o.resume });
+  });
+  return { clicks, total, live, rows };
+}
+function statsBlock(st) {
+  if (!st.rows.length) return null;
+  const d = el('div', 'fmeta'); d.style.whiteSpace = 'pre-line';
+  const lines = ['👁 ضغطت ' + st.clicks + ' مرة · مجموع الوقت ' + fmtDur(st.total)];
+  st.rows.slice(-10).forEach(r => lines.push('• ' + fmtFull(r.t) + ' · ضلت ' + fmtDur(r.dur) + (r.ongoing ? ' · مفتوحة هلق 🟢' : '') + (r.resume ? ' (رجعت للصفحة)' : '')));
+  d.textContent = lines.join('\n'); return d;
 }
 function drawVisits() {
   const box = $('visits'); box.innerHTML = '';
-  box.appendChild(el('div', 'fmeta', 'سجل فتح الموقع'));
   const cleared = Math.max(0, ...posts.filter(p => p.type === 'clearVisits').map(p => p.t));   // آخر مرة انحذف فيها السجل
-  const list = posts.filter(p => p.type === 'visit' && p.d !== DEV && p.t > cleared).sort((a, b) => b.t - a.t).slice(0, 50);
+  const list = [...sessMap.values()].filter(x => x.last > cleared).sort((a, b) => b.start - a.start).slice(0, 50);
+  box.appendChild(el('div', 'fmeta', 'سجل فتح الموقع' + (list.some(x => x.online) ? ' · 🟢 متصلة هلق' : '')));
   if (list.length) {
     const del = el('button', 'mv', '🗑 حذف السجل');
     del.onclick = async () => {
@@ -284,18 +357,114 @@ function drawVisits() {
       catch (e) { toast('ما قدرت أحذف'); del.disabled = false; }
     };
     box.appendChild(del);
-  }
-  if (!list.length) box.appendChild(el('div', 'empty', 'لسا ما انفتح'));
-  list.forEach(p => {
-    const day = new Date(p.t).toLocaleDateString('ar-LB', { weekday: 'long' });
-    box.appendChild(el('p', '', `انفتح الموقع: ${day} ${fmtFull(p.t)}\n📱 ${p.dev || ''}`));
+  } else box.appendChild(el('div', 'empty', 'لسا ما انفتح'));
+  list.forEach(x => {
+    const day = new Date(x.start).toLocaleDateString('ar-LB', { weekday: 'long' });
+    const lines = ['انفتح الموقع: ' + day, 'من: ' + fmtFull(x.start)];
+    if (!x.legacy) {
+      if (x.online) lines.push('إلى: الآن (متصلة هلق)', 'المدة لهلق: ' + fmtDur(Date.now() - x.start));
+      else lines.push('إلى: ' + fmtFull(x.last), 'المدة: ' + fmtDur(x.last - x.start));
+    }
+    lines.push('📱 ' + (x.dev || ''));
+    const row = el('p'); if (x.online) row.appendChild(el('span', 'dot'));
+    row.appendChild(document.createTextNode(lines.join('\n'))); box.appendChild(row);
   });
 }
-let hiddenAt = 0;                                             // إذا رجع عالصفحة بعد أكتر من دقيقة، بتنحسب فتحة جديدة
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hiddenAt = Date.now();
-  else if (hiddenAt && Date.now() - hiddenAt > 60000) logVisit();
-});
+
+/* ---------- الموسيقى (SoundCloud) ---------- */
+const DEFAULT_TRACK = 'https://soundcloud.com/user-686625259/tareq-habawwal-4';
+const nameOf = u => { try { return decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop() || u).replace(/[-_]+/g, ' '); } catch (e) { return u; } };
+let sc = null, curUrl = '', wantPlay = false, isPlaying = false, bound = false, apiP = null, sharedActive = false, herMuted = false, lastShared = '';
+const mBtn = $('musicBtn');
+const musicState = () => { const m = posts.filter(p => p.type === 'music').sort((a, b) => b.t - a.t)[0]; return m ? { on: !!m.on, url: m.url || '' } : { on: false, url: '' }; };
+function trackList() {
+  const ev = posts.filter(p => (p.type === 'track' && p.url) || (p.type === 'untrack' && p.ref)).sort((a, b) => a.t - b.t);
+  const m = new Map([[DEFAULT_TRACK, { url: DEFAULT_TRACK, name: nameOf(DEFAULT_TRACK) }]]);   // الأغنية الأساسية بتضل إلا إذا شلتها
+  ev.forEach(e => e.type === 'track' ? m.set(e.url, { url: e.url, name: e.name || nameOf(e.url) }) : m.delete(e.ref));
+  return [...m.values()];
+}
+const myTrack = () => { const l = trackList(), s = ls.get('track', ''); return l.find(t => t.url === s) ? s : (l[0] ? l[0].url : ''); };
+function paintBtn() {
+  mBtn.textContent = wantPlay ? '⏸' : '▶';
+  mBtn.hidden = role === 'm' ? $('app').hidden : !(sharedActive && !$('app').hidden);
+  if (role === 'm' && !$('app').hidden) drawMusic();
+}
+const loadApi = () => window.SC ? Promise.resolve() : (apiP = apiP || new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js'; s.onload = res; s.onerror = () => { apiP = null; rej(); }; document.head.appendChild(s); }));
+async function playUrl(url) {
+  if (!url) return;
+  try { await loadApi(); } catch (e) { return toast('ما قدرت أحمّل الموسيقى'); }
+  if (!sc) {
+    const f = document.createElement('iframe'); f.allow = 'autoplay'; f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+    f.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(url) + '&auto_play=true&hide_related=true&show_comments=false&visual=false';
+    document.body.appendChild(f); curUrl = url; sc = SC.Widget(f);
+    sc.bind(SC.Widget.Events.READY, () => {
+      if (!bound) {
+        bound = true;
+        sc.bind(SC.Widget.Events.PLAY, () => { isPlaying = true; });
+        sc.bind(SC.Widget.Events.PAUSE, () => { isPlaying = false; });
+        sc.bind(SC.Widget.Events.FINISH, onFinish);
+      }
+      if (wantPlay) sc.play();
+    });
+  } else if (curUrl !== url) { curUrl = url; sc.load(url, { auto_play: true, hide_related: true, show_comments: false, visual: false }); }
+  else sc.play();
+}
+function onFinish() {
+  isPlaying = false;
+  if (role !== 'm') { sc.seek_to(0); sc.play(); return; }       // عندها: بتعيد نفس الأغنية
+  const l = trackList(), i = l.findIndex(t => t.url === curUrl), nx = l.length ? l[(i + 1) % l.length] : null;
+  if (!nx) return;
+  if (nx.url === curUrl) { sc.seek_to(0); sc.play(); } else pickTrack(nx.url);
+}
+function pickTrack(url) {
+  ls.set('track', url); wantPlay = true; playUrl(url);
+  if (musicState().on) postOp({ type: 'music', on: true, url }).catch(() => {});   // المشاركة شغّالة: هي كمان بتتبدّل
+  paintBtn();
+}
+function startMyMusic() { const u = myTrack(); if (u) { wantPlay = true; playUrl(u); } paintBtn(); }
+function syncMusic() {                                          // جهتها: بتسمع بس إذا إنت فعّلت المشاركة
+  if (role === 'm' || !KEY) return;
+  const st = musicState();
+  if (st.on && st.url) {
+    if (!sharedActive) { sharedActive = true; herMuted = false; lastShared = ''; }
+    if (!herMuted && st.url !== lastShared) { lastShared = st.url; wantPlay = true; playUrl(st.url); }
+  } else if (sharedActive) { sharedActive = false; lastShared = ''; wantPlay = false; if (sc) sc.pause(); }
+  paintBtn();
+}
+mBtn.onclick = () => {
+  if (wantPlay) { wantPlay = false; if (role !== 'm') herMuted = true; if (sc) sc.pause(); }
+  else {
+    wantPlay = true; if (role !== 'm') herMuted = false;
+    const u = role === 'm' ? (curUrl || myTrack()) : musicState().url; if (role !== 'm') lastShared = u;
+    playUrl(u);
+  }
+  paintBtn();
+};
+document.addEventListener('pointerdown', () => { if (wantPlay && sc && !isPlaying) sc.play(); });   // إذا المتصفح منع التشغيل التلقائي: أول لمسة بتشغّلها
+function drawMusic() {
+  const l = trackList(), cur = curUrl || myTrack(), box = $('mList'); box.innerHTML = '';
+  l.forEach(t => {
+    const r = el('div', 'trk'), b = el('button', 'tn' + (t.url === cur ? ' on' : ''), (t.url === cur && wantPlay ? '🔊 ' : '▶ ') + t.name), x = el('button', 'mv', '✕');
+    b.onclick = () => pickTrack(t.url);
+    x.onclick = async () => { if (!confirm('بدك تشيل هالأغنية؟')) return; try { await postOp({ type: 'untrack', ref: t.url }); } catch (e) { toast('ما قدرت'); } };
+    r.append(b, x); box.appendChild(r);
+  });
+  if (!l.length) box.appendChild(el('div', 'empty', 'ما في أغاني، ضيف رابط'));
+  $('mShare').textContent = musicState().on ? '🔊 عند هي: شغّالة (كبسة بتطفيها)' : '🔇 عند هي: مطفية (كبسة بتشغّلها)';
+}
+$('mAdd').onclick = async () => {
+  let u; try { u = new URL($('mUrl').value.trim()); } catch (e) { return toast('الرابط مش صحيح'); }
+  if (!/(^|\.)soundcloud\.com$/.test(u.hostname)) return toast('لازم يكون رابط SoundCloud');
+  u.search = ''; u.hash = ''; const url = u.toString();
+  try { await postOp({ type: 'track', url, name: nameOf(url) }); $('mUrl').value = ''; toast('انضافت ✓'); } catch (e) { toast('ما قدرت أضيف'); }
+};
+$('mShare').onclick = async () => {
+  const on = !musicState().on, url = curUrl || myTrack();
+  if (on && !url) return toast('اختار أغنية أول');
+  try { await postOp({ type: 'music', on, url }); toast(on ? 'صارت تنسمع عند هي' : 'انطفت عند هي'); } catch (e) { toast('ما قدرت'); }
+};
 
 /* ---- تعديل/حذف (لصاحب الموقع فقط): بتنكتب كعمليات مشفّرة جديدة ---- */
 function actionsRow(body, p, v) {
@@ -360,10 +529,13 @@ function draw(box, type, emptyText) {
     const byHer = type === 'toHim', id = msgId(p), v = view(p), isOpen = openIds.has(id);
     const c = el('div', 'card faq' + (byHer ? '' : ' endcard') + (seenSet.has(id) ? ' seen' : '') + (isOpen ? ' open' : ''));
     if (v.color) c.style.background = rgba(v.color, .38);
-    const h = el('button', 'fh'); h.append(el('span', '', dateTitle(v.date)), el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
+    const st = role === 'm' ? openStats(id) : null;
+    const h = el('button', 'fh'); h.append(el('span', '', dateTitle(v.date)));
+    if (st && st.clicks) { const bd = el('span', 'fmeta', '👁 ' + st.clicks + (st.live ? ' 🟢' : '')); bd.style.marginInlineStart = 'auto'; h.append(bd); }
+    h.append(el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
     const body = el('div', 'fb'); body.appendChild(el('p', '', v.text));
     if (byHer && v.edited) body.appendChild(el('div', 'fmeta', '✏️ عدّلها صاحب الموقع'));   // شفافية: تعديل كلام سميرة بيبيّن للاتنين
-    if (role === 'm') body.appendChild(metaLine(p, byHer, id));
+    if (role === 'm') { body.appendChild(metaLine(p, byHer, id)); const sb = statsBlock(st); if (sb) body.appendChild(sb); }
     else if (byHer) body.appendChild(colorRow(id, v.color));
     if (role === 'm') {
       body.appendChild(actionsRow(body, p, v));
@@ -377,6 +549,7 @@ function draw(box, type, emptyText) {
     const watch = watchSeen(c, p, byHer, id, isOpen);
     h.onclick = () => {
       const o = c.classList.toggle('open'); h.setAttribute('aria-expanded', o); o ? openIds.add(id) : openIds.delete(id);
+      if (role !== 'm') o ? logOpen(id) : logClose(id);
       if (watch) { if (o) io.observe(c); else { io.unobserve(c); clearTimeout(c._t); c._t = 0; } }
     };
   });
@@ -384,6 +557,7 @@ function draw(box, type, emptyText) {
 function render() {
   if (editing) return;                                        // ما نعيد الرسم وأنت عم تعدّل
   io.disconnect();
+  sessMap = buildSessions(); closeMap = new Map(posts.filter(p => p.type === 'close').map(p => [p.oid, p.t]));
   seenSet = new Set(); seenAt = new Map();
   posts.filter(p => p.type === 'seen' && p.ref).forEach(p => { seenSet.add(p.ref); seenAt.set(p.ref, Math.min(seenAt.get(p.ref) ?? Infinity, p.t)); });
   moveMap = new Map(); posts.filter(p => p.type === 'move' && p.ref && p.to).forEach(p => moveMap.set(p.ref, p.to));
@@ -394,7 +568,7 @@ function render() {
   });
   draw($('toHerList'), 'toHer', 'لسا ما في شي');
   draw($('toHimList'), 'toHim', 'لسا ما في شي');
-  if (role === 'm') drawVisits();
+  if (role === 'm') { drawVisits(); drawMusic(); }
 }
 
 /* ---------- فتح الموقع ---------- */
@@ -407,6 +581,7 @@ function showApp() {
   pollT = setInterval(() => { if (!document.hidden && KEY) refresh().catch(() => {}); }, CONFIG.pollSeconds * 1000);
   if (!CONFIG.endpoint) toast('وضع تجريبي: الكلام على هالجهاز بس');
   logVisit();
+  if (role === 'm') startMyMusic(); else paintBtn();
 }
 
 async function tryUnlock(pass, remember, auto) {
