@@ -204,7 +204,9 @@ async function fetchRows() {
 }
 async function pushRow(c, ka) {
   if (!CONFIG.endpoint) { const rows = ls.get('demoRows', []); rows.push({ c }); ls.set('demoRows', rows); return; }
-  await fetch(CONFIG.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: c, keepalive: !!ka });
+  const o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: c };
+  if (ka) { try { await fetch(CONFIG.endpoint, { ...o, keepalive: true }); return; } catch (e) {} }   // إذا keepalive ما اشتغل، جرّب عادي
+  await fetch(CONFIG.endpoint, o);
 }
 
 /* ---------- الحالة ---------- */
@@ -272,6 +274,8 @@ async function postOp(o) { await pushRow(await seal(KEY, { text: '', t: Date.now
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const fmtDur = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? h + ' س ' : '') + (h || m ? m + ' د ' : '') + x + ' ث'; };
+const MODELS = { 'SM-S938B': 'Samsung Galaxy S25 Ultra', 'SM-S936B': 'Samsung Galaxy S25+', 'SM-S931B': 'Samsung Galaxy S25', 'SM-S928B': 'Samsung Galaxy S24 Ultra', 'SM-S926B': 'Samsung Galaxy S24+', 'SM-S921B': 'Samsung Galaxy S24', 'SM-S918B': 'Samsung Galaxy S23 Ultra', 'SM-S916B': 'Samsung Galaxy S23+', 'SM-S911B': 'Samsung Galaxy S23', 'SM-S908B': 'Samsung Galaxy S22 Ultra' };
+const prettyDev = s => (s || '').replace(/SM-[A-Z]\d{3}[A-Z0-9]*/g, m => MODELS[m] || m);   // رمز الموديل -> الاسم
 let SID = '', sessMap = new Map(), closeMap = new Map(), hiddenAt = 0, wasOpen = [];
 const openOid = new Map();
 async function deviceName() {
@@ -309,7 +313,8 @@ function comeBack() {
   if (!hiddenAt) return;
   const away = Date.now() - hiddenAt, ids = wasOpen; hiddenAt = 0; wasOpen = [];
   if (away > 60000) logVisit();                               // غابت أكتر من دقيقة = جلسة جديدة
-  else { beat(); ids.forEach(id => logOpen(id, true)); }
+  else beat();
+  ids.forEach(id => logOpen(id, true));                       // الرسايل يلي ضلت مفتوحة بتكمّل بنفس العدّاد
 }
 document.addEventListener('visibilitychange', () => document.hidden ? goHidden() : comeBack());
 addEventListener('pagehide', goHidden);
@@ -365,7 +370,7 @@ function drawVisits() {
       if (x.online) lines.push('إلى: الآن (متصلة هلق)', 'المدة لهلق: ' + fmtDur(Date.now() - x.start));
       else lines.push('إلى: ' + fmtFull(x.last), 'المدة: ' + fmtDur(x.last - x.start));
     }
-    lines.push('📱 ' + (x.dev || ''));
+    lines.push('📱 ' + prettyDev(x.dev));
     const row = el('p'); if (x.online) row.appendChild(el('span', 'dot'));
     row.appendChild(document.createTextNode(lines.join('\n'))); box.appendChild(row);
   });
@@ -413,10 +418,10 @@ async function playUrl(url) {
 }
 function onFinish() {
   isPlaying = false;
-  if (role !== 'm') { sc.seek_to(0); sc.play(); return; }       // عندها: بتعيد نفس الأغنية
+  if (role !== 'm') { sc.seekTo(0); sc.play(); return; }        // عندها: بتعيد نفس الأغنية
   const l = trackList(), i = l.findIndex(t => t.url === curUrl), nx = l.length ? l[(i + 1) % l.length] : null;
   if (!nx) return;
-  if (nx.url === curUrl) { sc.seek_to(0); sc.play(); } else pickTrack(nx.url);
+  if (nx.url === curUrl) { sc.seekTo(0); sc.play(); } else pickTrack(nx.url);
 }
 function pickTrack(url) {
   ls.set('track', url); wantPlay = true; playUrl(url);
@@ -442,7 +447,10 @@ mBtn.onclick = () => {
   }
   paintBtn();
 };
-document.addEventListener('pointerdown', () => { if (wantPlay && sc && !isPlaying) sc.play(); });   // إذا المتصفح منع التشغيل التلقائي: أول لمسة بتشغّلها
+['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, e => {   // المتصفح بيمنع التشغيل التلقائي: أول لمسة (بعد رفع الإصبع) بتشغّلها
+  if (e.target.closest && e.target.closest('#musicBtn')) return;
+  if (wantPlay && sc && !isPlaying) sc.play();
+}, true));
 function drawMusic() {
   const l = trackList(), cur = curUrl || myTrack(), box = $('mList'); box.innerHTML = '';
   l.forEach(t => {
