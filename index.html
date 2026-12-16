@@ -66,6 +66,9 @@ textarea:focus,input.ti:focus{outline:2px solid var(--amber)}
 .sw button.none{background:repeating-linear-gradient(45deg,#444,#444 4px,#666 4px,#666 8px)}
 #visits{max-height:320px;overflow:auto;margin-top:18px}
 #visits p{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
+#visits p .mv{display:block;margin-top:4px}
+.eyeRow{display:flex;align-items:center;gap:12px;margin-top:6px}
+.eyeRow .fmeta,.eyeRow .mv{margin-top:0}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84;margin-inline-end:6px;animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.4}}
 #musicBox .trk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
@@ -333,7 +336,9 @@ function buildSessions() {
 }
 function openStats(id) {
   const rows = []; let clicks = 0, total = 0, live = false;
-  posts.filter(p => p.type === 'open' && p.ref === id).sort((a, b) => a.t - b.t).forEach(o => {
+  const reset = Math.max(0, ...posts.filter(p => p.type === 'resetOpens' && p.ref === id).map(p => p.t));   // آخر تصفير لهالرسالة
+  posts.filter(p => p.type === 'open' && p.ref === id && p.t > reset).sort((a, b) => a.t - b.t).forEach(o => {
+    if (reset && o.resume && !clicks) return;                  // تكملة لفتحة من قبل التصفير: ما منحسبها
     if (!o.resume) clicks++;
     let end = closeMap.get(o.oid), ongoing = false; const x = sessMap.get(o.sid);
     if (end == null) { if (x && x.online) { end = Date.now(); ongoing = true; live = true; } else end = Math.max(o.t, x ? x.last : o.t); }
@@ -349,9 +354,10 @@ function statsBlock(st) {
   d.textContent = lines.join('\n'); return d;
 }
 function drawVisits() {
-  const box = $('visits'); box.innerHTML = '';
+  const box = $('visits'), pos = box.scrollTop; box.innerHTML = '';
+  const gone = new Set(posts.filter(p => p.type === 'delVisit' && p.sid).map(p => p.sid));   // الجلسات يلي انحذفت وحدة وحدة
   const cleared = Math.max(0, ...posts.filter(p => p.type === 'clearVisits').map(p => p.t));   // آخر مرة انحذف فيها السجل
-  const list = [...sessMap.values()].filter(x => x.last > cleared).sort((a, b) => b.start - a.start).slice(0, 50);
+  const list = [...sessMap.values()].filter(x => x.last > cleared && !gone.has(x.sid)).sort((a, b) => b.start - a.start).slice(0, 50);
   box.appendChild(el('div', 'fmeta', 'سجل فتح الموقع' + (list.some(x => x.online) ? ' · 🟢 متصلة هلق' : '')));
   if (list.length) {
     const del = el('button', 'mv', '🗑 حذف السجل');
@@ -372,19 +378,28 @@ function drawVisits() {
     }
     lines.push('📱 ' + prettyDev(x.dev));
     const row = el('p'); if (x.online) row.appendChild(el('span', 'dot'));
-    row.appendChild(document.createTextNode(lines.join('\n'))); box.appendChild(row);
+    row.appendChild(document.createTextNode(lines.join('\n')));
+    const one = el('button', 'mv', '🗑 حذف');
+    one.onclick = async () => {
+      if (!confirm('بدك تحذف هالجلسة؟')) return;
+      one.disabled = true;
+      try { await postOp({ type: 'delVisit', sid: x.sid }); toast('انحذفت ✓'); }
+      catch (e) { toast('ما قدرت أحذف'); one.disabled = false; }
+    };
+    row.appendChild(one); box.appendChild(row);
   });
+  box.scrollTop = pos;
 }
 
 /* ---------- الموسيقى (SoundCloud) ---------- */
-const DEFAULT_TRACK = 'https://soundcloud.com/user-686625259/tareq-habawwal-4';
+const DEFAULT_TRACKS = ['https://soundcloud.com/user-686625259/tareq-habawwal-4', 'https://soundcloud.com/user-686625259/tareq-habawwal-3'];
 const nameOf = u => { try { return decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop() || u).replace(/[-_]+/g, ' '); } catch (e) { return u; } };
 let sc = null, curUrl = '', wantPlay = false, isPlaying = false, bound = false, apiP = null, sharedActive = false, herMuted = false, lastShared = '';
 const mBtn = $('musicBtn');
 const musicState = () => { const m = posts.filter(p => p.type === 'music').sort((a, b) => b.t - a.t)[0]; return m ? { on: !!m.on, url: m.url || '' } : { on: false, url: '' }; };
 function trackList() {
   const ev = posts.filter(p => (p.type === 'track' && p.url) || (p.type === 'untrack' && p.ref)).sort((a, b) => a.t - b.t);
-  const m = new Map([[DEFAULT_TRACK, { url: DEFAULT_TRACK, name: nameOf(DEFAULT_TRACK) }]]);   // الأغنية الأساسية بتضل إلا إذا شلتها
+  const m = new Map(DEFAULT_TRACKS.map(u => [u, { url: u, name: nameOf(u) }]));   // الأغاني الأساسية بتضل إلا إذا شلتها
   ev.forEach(e => e.type === 'track' ? m.set(e.url, { url: e.url, name: e.name || nameOf(e.url) }) : m.delete(e.ref));
   return [...m.values()];
 }
@@ -539,7 +554,6 @@ function draw(box, type, emptyText) {
     if (v.color) c.style.background = rgba(v.color, .38);
     const st = role === 'm' ? openStats(id) : null;
     const h = el('button', 'fh'); h.append(el('span', '', dateTitle(v.date)));
-    if (st && st.clicks) { const bd = el('span', 'fmeta', '👁 ' + st.clicks + (st.live ? ' 🟢' : '')); bd.style.marginInlineStart = 'auto'; h.append(bd); }
     h.append(el('span', 'chev', '▾')); h.setAttribute('aria-expanded', isOpen);
     const body = el('div', 'fb'); body.appendChild(el('p', '', v.text));
     if (byHer && v.edited) body.appendChild(el('div', 'fmeta', '✏️ عدّلها صاحب الموقع'));   // شفافية: تعديل كلام سميرة بيبيّن للاتنين
@@ -553,7 +567,18 @@ function draw(box, type, emptyText) {
         body.appendChild(mv);
       }
     }
-    c.appendChild(h); c.appendChild(body); box.appendChild(c);
+    c.appendChild(h);
+    if (st && st.clicks) {                                      // العدّاد وحدّه زر التصفير (برّا زر العنوان، تا ما تنفتح الرسالة)
+      const er = el('div', 'eyeRow'), zero = el('button', 'mv', '🗑 صفّر');
+      zero.onclick = async () => {
+        if (!confirm('بدك تصفّر عدّاد هالرسالة؟')) return;
+        zero.disabled = true;
+        try { await postOp({ type: 'resetOpens', ref: id }); toast('تصفّر ✓'); }
+        catch (e) { toast('ما قدرت'); zero.disabled = false; }
+      };
+      er.append(el('span', 'fmeta', '👁 ' + st.clicks + (st.live ? ' 🟢' : '')), zero); c.appendChild(er);
+    }
+    c.appendChild(body); box.appendChild(c);
     const watch = watchSeen(c, p, byHer, id, isOpen);
     h.onclick = () => {
       const o = c.classList.toggle('open'); h.setAttribute('aria-expanded', o); o ? openIds.add(id) : openIds.delete(id);
