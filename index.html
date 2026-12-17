@@ -145,6 +145,7 @@ nav button b{font-weight:400;margin-inline-end:8px;font-style:normal}
   </div>
   <p class="lk"><button id="lockBtn">🔒 قفل وتسجيل خروج</button></p>
   <div class="card mineOnly" id="visits" hidden></div>
+  <div class="card mineOnly" id="trash" hidden></div>
   <div class="card mineOnly" id="musicBox" hidden>
     <div class="fmeta">🎵 الموسيقى (إلك بس، إلا إذا فعّلت المشاركة)</div>
     <div id="mList"></div>
@@ -594,14 +595,27 @@ function render() {
   seenSet = new Set(); seenAt = new Map();
   posts.filter(p => p.type === 'seen' && p.ref).forEach(p => { seenSet.add(p.ref); seenAt.set(p.ref, Math.min(seenAt.get(p.ref) ?? Infinity, p.t)); });
   moveMap = new Map(); posts.filter(p => p.type === 'move' && p.ref && p.to).forEach(p => moveMap.set(p.ref, p.to));
-  dels = new Set(posts.filter(p => p.type === 'del' && p.ref).map(p => p.ref));
+  dels = new Set(); posts.filter(p => (p.type === 'del' || p.type === 'undel') && p.ref).sort((a, b) => a.t - b.t).forEach(p => p.type === 'del' ? dels.add(p.ref) : dels.delete(p.ref));
   edits = new Map();
   posts.filter(p => p.type === 'edit' && p.ref).sort((a, b) => a.t - b.t).forEach(e => {
     const o = edits.get(e.ref) || {}; ['body', 'date', 'color'].forEach(k => { if (e[k] !== undefined) o[k] = e[k]; }); edits.set(e.ref, o);
   });
   draw($('toHerList'), 'toHer', 'لسا ما في شي');
   draw($('toHimList'), 'toHim', 'لسا ما في شي');
-  if (role === 'm') { drawVisits(); drawMusic(); }
+  if (role === 'm') { drawVisits(); drawMusic(); drawTrash(); }
+}
+function drawTrash() {                                          // المحذوفات: بتنرجع بعملية «undel» مشفّرة
+  const box = $('trash'); box.innerHTML = '';
+  const items = posts.filter(p => KINDS.includes(p.type) && dels.has(msgId(p))).sort((a, b) => view(b).date - view(a).date);
+  box.hidden = !items.length; if (!items.length) return;
+  box.appendChild(el('div', 'fmeta', '🗑 رسايل محذوفة (' + items.length + ')'));
+  items.forEach(p => {
+    const v = view(p), id = msgId(p), r = el('p', 'note'); r.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid var(--line);white-space:pre-line';
+    r.textContent = (eff(p) === 'toHim' ? 'من هي إلى هو' : 'من هو إلى هي') + ' · ' + dateTitle(v.date) + '\n' + v.text.slice(0, 200) + (v.text.length > 200 ? '…' : '');
+    const b = el('button', 'btn', '↩️ استرجاع'); b.style.marginTop = '8px';
+    b.onclick = async () => { b.disabled = true; try { await postOp({ type: 'undel', ref: id }); toast('انرجعت ✓'); } catch (e) { toast('ما قدرت'); b.disabled = false; } };
+    r.appendChild(document.createElement('br')); r.appendChild(b); box.appendChild(r);
+  });
 }
 
 /* ---------- فتح الموقع ---------- */
