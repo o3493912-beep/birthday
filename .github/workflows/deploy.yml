@@ -1,0 +1,57 @@
+name: Deploy My Little World to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # The birthday repository keeps its original index.html beside game/.
+      # Also support a checkout of the standalone project at the root.
+      - id: project
+        name: Locate the game
+        run: |
+          directory=.
+          if [ -f game/package-lock.json ]; then directory=game; fi
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ steps.project.outputs.directory }}/package-lock.json
+      - run: npm ci
+        working-directory: ${{ steps.project.outputs.directory }}
+      - run: npm run build
+        working-directory: ${{ steps.project.outputs.directory }}
+      - name: Verify the Pages entry point
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: grep -q 'src="/birthday/assets/' dist/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ steps.project.outputs.directory }}/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
