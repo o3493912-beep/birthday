@@ -37,6 +37,12 @@ jobs:
       - name: Verify the Pages entry point
         working-directory: ${{ steps.project.outputs.directory }}
         run: grep -q 'src="/birthday/assets/' dist/index.html
+      - name: Check authentication before uploading the game
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: |
+          npm run portable
+          npx playwright install --with-deps chromium
+          npm test -- tests/access.spec.mjs --workers=1
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ steps.project.outputs.directory }}/dist
