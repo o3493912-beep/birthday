@@ -1,0 +1,28 @@
+{
+  "name": "mylittleworld",
+  "version": "1.0.0",
+  "description": "My Little World · عالمي الصغير, a cozy 3D cottage life game",
+  "scripts": {
+    "test": "playwright test",
+    "dev": "vite --host 127.0.0.1 --port 5191 --strictPort",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "format": "prettier --write src tests",
+    "portable": "node portable.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/fredoka": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
+    "@fontsource/tajawal": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.188.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

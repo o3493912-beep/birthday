@@ -1,0 +1,62 @@
+import "./style.css";
+import "./lock.css";
+import { remember, remembered, valid } from "./access";
+
+const loading = document.getElementById("loading")!;
+const note = document.getElementById("load-note")!;
+const form = document.createElement("form");
+form.id = "lock";
+form.hidden = true;
+form.innerHTML = `
+  <label for="pw">كلمة السر</label>
+  <input id="pw" type="password" required autocomplete="current-password">
+  <label><input type="checkbox" id="rem" checked> تذكّرني على هذا الجهاز</label>
+  <button id="unlockBtn" type="submit">فتح</button>`;
+loading.append(form);
+const field = form.querySelector<HTMLInputElement>("#pw")!;
+const checkbox = form.querySelector<HTMLInputElement>("#rem")!;
+const button = form.querySelector("button")!;
+note.setAttribute("role", "status");
+
+function promptPassword(message = "") {
+  note.textContent = message;
+  form.hidden = false;
+  button.disabled = field.disabled = checkbox.disabled = false;
+}
+
+async function unlock(pass: string, save: boolean, auto: boolean) {
+  if (!pass || button.disabled) return;
+  button.disabled = field.disabled = checkbox.disabled = true;
+  note.textContent = "جارٍ التحقّق…";
+  let accepted: boolean;
+  try {
+    accepted = await valid(pass);
+  } catch {
+    if (auto) remember("");
+    promptPassword("تعذّر الاتصال. تحقّقي من الإنترنت وحاولي مجددًا.");
+    return;
+  }
+  if (!accepted) {
+    if (auto) remember("");
+    promptPassword(auto ? "" : "كلمة السر غير صحيحة");
+    field.select();
+    return;
+  }
+  remember(save ? pass : "");
+  field.value = "";
+  form.remove();
+  note.textContent = "نجهّز عالم سما…";
+  try {
+    await import("./game");
+  } catch (error) {
+    console.error(error);
+    note.textContent = "تعذّر تشغيل اللعبة. أعيدي تحميل الصفحة.";
+  }
+}
+form.onsubmit = (event) => {
+  event.preventDefault();
+  void unlock(field.value, checkbox.checked, false);
+};
+const saved = remembered();
+if (saved) void unlock(saved, true, true);
+else promptPassword();
