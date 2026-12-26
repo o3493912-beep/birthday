@@ -1,0 +1,322 @@
+.kitchen {
+  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  padding-bottom: 4px;
+  direction: rtl;
+}
+.kitchen p {
+  margin: 0;
+  line-height: 1.55;
+}
+.kitchen button {
+  min-height: 46px;
+}
+.kitchen svg {
+  pointer-events: none;
+}
+.kitchen > .action {
+  width: 100%;
+  margin: 0;
+}
+.k-entry {
+  background: linear-gradient(135deg, #ffe2a5, #ffeed1);
+  border: 1px solid #f6d398;
+  border-radius: 20px;
+  display: grid;
+  grid-template-columns: 57px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  text-align: start;
+}
+.k-entry > svg {
+  width: 57px;
+  height: auto;
+}
+.k-entry > span {
+  line-height: 1.4;
+}
+.k-entry small {
+  display: block;
+  line-height: 1.55;
+  margin-top: 3px;
+  color: #875131;
+}
+.k-entry .action {
+  width: fit-content;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 14px;
+  max-width: 94px;
+  line-height: 1.4;
+}
+.k-ingredients,
+.k-toppers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 9px;
+}
+.k-ingredients button,
+.k-toppers button {
+  position: relative;
+  flex: 0 0 calc((100% - 19px) / 3);
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.32;
+  background: #ffdf9e;
+  padding: 6px 2px;
+  font-size: 14px;
+  gap: 2px;
+  border-radius: 18px;
+  border: 2px solid #ffedad;
+  box-shadow: 0 3px #d79153;
+}
+.k-ingredients button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.k-ingredients button svg {
+  width: 35px;
+  height: auto;
+}
+.k-ingredients .k-added,
+.k-toppers [aria-pressed="true"] {
+  background: #bfe8c7;
+  opacity: 1;
+  border-color: #509b78;
+  box-shadow: 0 3px #387962;
+}
+.k-added small {
+  color: #21634c;
+}
+.k-ingredients .k-lift {
+  z-index: 1;
+  transition: none;
+  box-shadow: 0 8px 10px #8a421533;
+  opacity: 0.84;
+}
+.k-bowl,
+#bowl.k-bowl,
+.k-art {
+  display: grid;
+  place-items: center;
+  width: min(94%, 228px);
+  height: auto;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 28px;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
+}
+.k-bowl svg,
+.k-art svg {
+  width: 100%;
+  height: auto;
+}
+#bowl.k-bowl {
+  margin-top: 10px;
+  transition: background 0.14s;
+}
+#bowl.k-over {
+  background: #b6ecd5;
+  outline: 3px dashed #589678;
+}
+.k-ready {
+  animation: k-pop 0.36s ease-out both;
+}
+.k-ready + p {
+  margin-top: 4px;
+}
+.k-whisk {
+  transform-origin: 116px 58px;
+  animation: k-stir 0.3s ease-in-out 2;
+}
+.k-oven {
+  animation: k-warm 1.4s ease-in-out 2 both;
+}
+.k-rise {
+  transform-origin: 114px 86px;
+  animation: k-rise 2.8s ease-out forwards;
+}
+.k-cooked {
+  animation: k-cooked 1.8s ease-in-out forwards;
+}
+.k-stream {
+  animation: k-stream 0.56s ease-out forwards;
+}
+.k-bubbles {
+  animation: k-foam 1.8s ease-in-out forwards;
+}
+@keyframes k-stir {
+  0%,
+  100% {
+    transform: translateX(-20px) rotate(-30deg);
+  }
+  50% {
+    transform: translateX(20px) rotate(22deg);
+  }
+}
+@keyframes k-pop {
+  from {
+    opacity: 0.42;
+    transform: translateY(16px) scale(0.86);
+  }
+  60% {
+    transform: translateY(-3px) scale(1.04);
+  }
+}
+@keyframes k-rise {
+  to {
+    transform: scaleY(1.58);
+  }
+}
+@keyframes k-stream {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes k-cooked {
+  to {
+    stroke-width: 7;
+    stroke: #dc8236;
+  }
+}
+@keyframes k-foam {
+  0%,
+  68% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes k-warm {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.86;
+  }
+}
+@media (max-width: 374px) {
+  .k-entry {
+    grid-template-columns: 39px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 7px;
+  }
+  .k-entry > svg {
+    width: 39px;
+  }
+  .k-entry .action {
+    max-width: 73px;
+    padding: 4px 7px;
+  }
+  .k-entry > span {
+    font-size: 14px;
+  }
+}
+@media (max-height: 520px) {
+  .kitchen {
+    gap: 7px;
+  }
+  .kitchen p {
+    font-size: 14px;
+  }
+  .k-mise {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 6px;
+  }
+  .k-ingredients {
+    gap: 5px;
+  }
+  .k-ingredients button {
+    flex-basis: calc((100% - 11px) / 3);
+    padding: 3px 0;
+    font-size: 13px;
+    border-radius: 11px;
+  }
+  .k-ingredients button svg {
+    width: 24px;
+  }
+  .k-ingredients button small {
+    font-size: 11px;
+  }
+  .kitchen > .k-art,
+  .kitchen > .k-bowl {
+    max-width: 150px;
+  }
+  .kitchen:has(.k-toppers) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+  }
+  .kitchen:has(.k-toppers) > p,
+  .kitchen:has(.k-toppers) > .action {
+    grid-column: 1/-1;
+  }
+  .k-toppers {
+    gap: 5px;
+  }
+  .k-toppers button {
+    flex-basis: calc((100% - 11px) / 3);
+    font-size: 13px;
+  }
+}
+@media (max-height: 675px) and (min-height: 521px) {
+  .kitchen {
+    gap: 6px;
+  }
+  .kitchen p {
+    font-size: 14px;
+  }
+  .k-ingredients button {
+    padding-block: 3px;
+  }
+  .k-ingredients button svg {
+    width: 28px;
+  }
+  #bowl.k-bowl {
+    margin-top: 5px;
+    width: 160px;
+  }
+}
+@media (max-height: 380px) {
+  .kitchen:has(.k-ready) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+  }
+  .kitchen .k-ready {
+    grid-row: 1 / 5;
+  }
+  .kitchen:has(.k-ready) em {
+    font-size: 14px;
+  }
+}
+@media (max-height: 350px) {
+  .k-ingredients button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    min-height: 56px;
+    align-content: center;
+    padding: 1px 3px;
+  }
+  .k-ingredients button svg {
+    grid-row: 1 / 3;
+    width: 20px;
+  }
+  .k-ingredients button small {
+    grid-column: 2;
+  }
+}
