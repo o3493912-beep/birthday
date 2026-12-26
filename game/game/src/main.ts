@@ -1,6 +1,6 @@
 import "./style.css";
 import "./lock.css";
-import { remember, remembered, valid } from "./access";
+import { remember, remembered, verifiedPassword } from "./access";
 
 const loading = document.getElementById("loading")!;
 const note = document.getElementById("load-note")!;
@@ -24,19 +24,18 @@ function promptPassword(message = "") {
   button.disabled = field.disabled = checkbox.disabled = false;
 }
 
-async function unlock(pass: string, save: boolean, auto: boolean) {
-  if (!pass || button.disabled) return;
+async function unlock(candidates: string[], save: boolean, auto: boolean) {
+  if (!candidates.length || button.disabled) return;
   button.disabled = field.disabled = checkbox.disabled = true;
   note.textContent = "جارٍ التحقّق…";
-  let accepted: boolean;
+  let pass: string | null;
   try {
-    accepted = await valid(pass);
+    pass = await verifiedPassword(candidates);
   } catch {
-    if (auto) remember("");
-    promptPassword("تعذّر الاتصال. تحقّقي من الإنترنت وحاولي مجددًا.");
+    promptPassword("تعذّر التحقّق. تأكّدي من الاتصال وحاولي مجددًا.");
     return;
   }
-  if (!accepted) {
+  if (!pass) {
     if (auto) remember("");
     promptPassword(auto ? "" : "كلمة السر غير صحيحة");
     field.select();
@@ -55,8 +54,8 @@ async function unlock(pass: string, save: boolean, auto: boolean) {
 }
 form.onsubmit = (event) => {
   event.preventDefault();
-  void unlock(field.value, checkbox.checked, false);
+  if (field.value) void unlock([field.value], checkbox.checked, false);
 };
 const saved = remembered();
-if (saved) void unlock(saved, true, true);
+if (saved.length) void unlock(saved, true, true);
 else promptPassword();

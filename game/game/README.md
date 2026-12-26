@@ -22,7 +22,9 @@
 4. Check **Actions → Deploy My Little World to Pages**. You can also use **Run workflow** on main.
 5. After deployment, open `https://o3493912-beep.github.io/birthday/`. Tap the game to start audio.
 
-Future pushes to main rebuild the site. The workflow deploys the contents of `game/dist/` as the site root, leaving the original repository files in place. Run local development commands from the folder containing the game's package.json. Run `npm run build` and then `npm run preview` to test the URL ending in `/birthday/`.
+Future pushes to main rebuild the site. The workflow tests the password screen and validation before uploading the build. It deploys the contents of `game/dist/` as the site root, leaving the original repository files in place. Run local development commands from the folder containing the game's package.json. Run `npm run build` and then `npm run preview` to test the URL ending in `/birthday/`.
+
+After deployment, check the live URL in a fresh private browser window. The password screen must appear before the player or game canvas. If the game opens immediately, verify that the latest workflow succeeded and that Pages is using GitHub Actions. An earlier deployment can stay online until a replacement succeeds.
 
 Progress is stored in the browser on each device. Local, single-file and hosted copies do not share saves.
 
@@ -30,7 +32,7 @@ Progress is stored in the browser on each device. Local, single-file and hosted 
 
 Use the same HTTPS origin and browser profile as the previous site for automatic entry. Its storage helper saved the logical key `pw` as a JSON string under `sk_pw`. The game reads that entry first and keeps it in place. New remembered passwords use the literal `pw` key. Locking clears both entries and preserves game progress.
 
-Both builds require a connection to Google Apps Script at startup. The browser fetches the encrypted rows and validates the password locally. It never submits passwords or game data to the script. The legacy rule accepts any nonempty password when the response has no encrypted rows. A failed automatic check clears the remembered password, including on a network error. Remembered passwords are readable by scripts on the same origin. This client-side screen does not restrict access to the public game files.
+Both builds require a connection to Google Apps Script at startup. The browser fetches the encrypted rows and validates the password locally. It never submits passwords or game data to the script. Each startup requires successful decryption of at least one valid record. A missing or empty dataset, unexpected response, timeout or connection failure keeps the game locked. A temporary service failure preserves saved credentials for another attempt on reload. Invalid saved passwords are cleared after unsuccessful validation against encrypted rows. Remembered passwords are readable by scripts on the same origin. This client-side screen does not restrict access to the public game files.
 
 The browser tests intercept the endpoint with synthetic encrypted rows. They do not use real passwords or retrieve the old site's content.
 
