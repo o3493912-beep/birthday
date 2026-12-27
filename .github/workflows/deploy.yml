@@ -17,14 +17,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      # The birthday repository keeps its original index.html beside game/.
-      # Also support a checkout of the standalone project at the root.
       - id: project
-        name: Locate the game
+        name: Locate the game and its authentication suite
+        shell: bash
         run: |
-          directory=.
-          if [ -f game/package-lock.json ]; then directory=game; fi
-          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+          # Prefer the upload layout. Older uploads put the protected game
+          # inside game/game alongside an unprotected package in game/.
+          for directory in game game/game .; do
+            if [[ -f "$directory/src/access.ts" || -f "$directory/tests/access.spec.mjs" ]]; then
+              for file in package.json package-lock.json playwright.config.mjs src/main.ts src/access.ts tests/access.spec.mjs tests/legacy.mjs; do
+                if [[ ! -f "$directory/$file" ]]; then
+                  echo "::error::Incomplete project: missing $directory/$file"
+                  exit 1
+                fi
+              done
+              echo "Building $directory and running $directory/tests/access.spec.mjs"
+              echo "directory=$directory" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::Cannot find the game with tests/access.spec.mjs in game/, game/game/ or the repository root."
+          exit 1
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -42,7 +55,7 @@ jobs:
         run: |
           npm run portable
           npx playwright install --with-deps chromium
-          npm test -- tests/access.spec.mjs --workers=1
+          npm test -- --config=./playwright.config.mjs --workers=1 'access\.spec\.mjs$'
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ steps.project.outputs.directory }}/dist
