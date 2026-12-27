@@ -4,10 +4,13 @@ import { button as btn, modal, toast, closeMenu } from "./ui";
 import { coins, item } from "./arabic";
 import { fx } from "./audio";
 
+import { pic, swatch } from "./cards";
+let store = false;
 const options: Record<string, [string, number, ...string[]]> = {
+  dress: ["فساتين", 0, "خشخاش", "فيروز", "خزامى"],
   hair: ["الشعر", 18, "ضفيرتان", "كعكتان", "قصير"],
   dye: ["الصبغة", 12, "بني", "أسود", "عسلي", "توتي"],
-  cut: ["الزيّ", 22, "فستان", "جينز", "تنّورة"],
+  cut: ["الملابس", 22, "فستان", "جينز", "تنّورة"],
   top: ["البلوزة", 10, "كريمي", "ليموني", "سماوي", "وردي"],
   shoe: ["الحذاء", 9, "بني", "نعناعي", "وردي", "كحلي"],
   hat: ["القبعة", 14, "بلا قبعة", "قشّ", "ربيع"],
@@ -18,10 +21,19 @@ const options: Record<string, [string, number, ...string[]]> = {
 };
 export function fitting(key: string, preview: (look: typeof s.look) => void) {
   const [action, part = "hair", choice] = key.split(":");
-  const [title, price, ...names] = options[part];
-  const i = choice === undefined ? s.look[part] || 0 : +choice;
+  if (action === "styleShop" || action === "closet" || action === "display")
+    store = s.place === "boutique" || s.place === "studio";
+  if (action === "collection") store = false;
+  if (action === "catalog") store = true;
+  const [, price, ...names] = options[part];
+  const i =
+    choice === undefined
+      ? part === "dress"
+        ? s.outfit
+        : s.look[part] || 0
+      : +choice;
   const code = part + i,
-    paid = !i || s.owned[code];
+    paid = !i || !price || s.owned[code];
   if (action === "wear") {
     if (!paid && !spend(price)) return;
     if (part === "pattern" || part === "fabric") s.look.cut = 0;
@@ -34,7 +46,11 @@ export function fitting(key: string, preview: (look: typeof s.look) => void) {
   }
   preview({
     ...s.look,
-    ...(part === "pattern" || part === "fabric" ? { cut: 0 } : {}),
+    ...(part === "dress"
+      ? { cut: 0, fabric: 0 }
+      : part === "pattern" || part === "fabric"
+        ? { cut: 0 }
+        : {}),
     [part]: i,
   });
   const tabs = Object.entries(options)
@@ -44,25 +60,55 @@ export function fitting(key: string, preview: (look: typeof s.look) => void) {
         !["fabric", "pattern"].includes(k) ||
         Object.keys(s.owned).some((c) => c.startsWith(k)),
     )
-    .map(([k, [name]]) => btn("look:" + k, name, k === part))
+    .map(([k, [name]]) =>
+      btn("look:" + k, "<span>" + pic(k) + "</span>" + name, k === part),
+    )
+    .join("");
+  const forSale =
+    store && price > 0 && names.some((_, j) => j > 0 && !s.owned[part + j]);
+  const cards = names
+    .map((name, j) => {
+      const have = !j || !price || !!s.owned[part + j];
+      if (forSale ? have : !have) return "";
+      return btn(
+        "look:" + part + ":" + j,
+        "<i>" +
+          swatch(part, j) +
+          "</i>" +
+          name +
+          (have
+            ? '<small class="mine">✓ ملككِ'
+            : '<small class="price">' + coins(price)) +
+          "</small>",
+        j === i,
+      );
+    })
     .join("");
   modal(
-    title,
+    store ? "دار الأزياء" : "خزانة سما",
     "face",
-    '<section class="fitting"><div>' +
+    '<section class="fitting"><nav class="categories">' +
       tabs +
-      "</div><div>" +
-      names
-        .map((name, j) => btn("look:" + part + ":" + j, name, i === j))
-        .join("") +
-      "</div>" +
+      '</nav><section class="choices">' +
+      cards +
+      "</section><footer>" +
       btn(
-        "wear:" + part + ":" + i,
-        paid ? "ارتداء" : "شراء وارتداء · " + coins(price),
-        !paid && s.money < price,
+        (store ? "collection:" : "catalog:") + part,
+        store ? "خزانتي" : "المتجر",
       ) +
-      "</section>",
+      (forSale && paid
+        ? '<strong class="choose">اختاري قطعة لتجربتها</strong>'
+        : btn(
+            part === "dress" ? "dress:" + i : "wear:" + part + ":" + i,
+            paid ? "ارتداء" : "شراء وارتداء · " + coins(price),
+            !paid && s.money < price,
+          )) +
+      btn("close", "إلغاء") +
+      "</footer></section>",
   );
+  document
+    .querySelector(".categories button:disabled")
+    ?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 export const flowers = ["Rose", "Tulip", "Sunflower"];
 export const crafts = ["إكليل الورد", "بطاقة توليب", "سلة الشمس"];

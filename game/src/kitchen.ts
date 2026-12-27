@@ -387,6 +387,7 @@ function finish() {
   show(`<div class="k-art k-ready">${plate(recipe, topping)}</div><p>أحسنتِ! أضفتِ طبقًا إلى الحقيبة.</p>
  <em>خبرة إضافية · ${num(xp)}${bonus ? "　مكافأة · " + coins(bonus) : ""}</em>
  ${s.place === "dessert" ? button("biz:sweets", "اعرضي الحلويات للبيع") : button("bag", "افتحي الحقيبة")}
+ ${button("meal:" + recipe.name, "🍴 خذي الطبق إلى المائدة")}
  ${action("book", "وصفة أخرى")}`);
 }
 

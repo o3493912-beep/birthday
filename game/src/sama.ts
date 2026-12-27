@@ -301,6 +301,9 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
     pour = 0,
     cook = 0,
     hold = 0,
+    eat = 0,
+    hungry = 0,
+    sleep = 0,
     reach = 0;
   function animate(
     t: number,
@@ -314,7 +317,10 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
     move = damp(move, Math.min(1, speed / 2.25));
     phase += speed * dt * (speed > 3 ? 3.35 : 4.15);
     bend = damp(bend, +(action === "pick"), 7);
-    sit = damp(sit, +(action === "sit"), 6);
+    sit = damp(sit, +(action === "sit" || action === "eat"), 6);
+    eat = damp(eat, +(action === "eat" || action === "bite"));
+    hungry = damp(hungry, +(action === "hungry"));
+    sleep = damp(sleep, +(action === "sleep"), 5);
     joy = damp(joy, +(action === "cheer"), 9);
     pour = damp(pour, +(action === "water"), 7);
     cook = damp(cook, +(action === "cook"), 7);
@@ -349,6 +355,11 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
     head.rotation.z = 0.032 * Math.sin(t * 1.92) + joy * 0.18;
     head.rotation.x = 0.018 * breath - 0.073 * move;
     eyes.scale.y = 1 - Math.pow(Math.max(0, Math.cos(t * 1.94)), 340) * 0.96;
+    const bite = eat * (0.5 + 0.5 * Math.sin(t * 5));
+    eyes.scale.y *= 1 - 0.978 * sleep;
+    head.rotation.x += bite * 0.17 + hungry * 0.34;
+    body.rotation.x += hungry * 0.21;
+    head.rotation.z += sleep * 0.15;
     skirt.rotation.x = -0.13 * move - 0.28 * sit;
     for (const { s, arm, elbow, leg, knee, plait } of limbs) {
       const swing = s * step,
@@ -376,6 +387,10 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
       arm.rotation.x += (-1.29 - arm.rotation.x) * hold;
       arm.rotation.z += (s * 0.021 - arm.rotation.z) * hold;
       elbow.rotation.x += (-0.54 - elbow.rotation.x) * hold;
+      arm.rotation.x -=
+        hungry * 0.79 + (s === 1 ? eat * 0.55 + bite * 0.42 : 0);
+      arm.rotation.z -= s * (hungry * 0.59 + (s === 1 ? eat * 0.37 : 0));
+      elbow.rotation.x -= hungry * 0.52 + (s === 1 ? bite * 1.55 : 0);
       plait.rotation.x = -0.42 * move + 0.19 * step + 0.25 * bend;
       plait.rotation.z =
         s * (0.09 + 0.055 * breath + 0.13 * Math.abs(step) + 0.35 * joy);

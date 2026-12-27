@@ -3,6 +3,9 @@ import { modal, button as btn, row } from "./ui";
 import { num, coins, item, places, type Place } from "./arabic";
 import { movable } from "./home";
 import type { Area } from "./world";
+import { tasks, meals, nutrition } from "./daily";
+import { pic, destination } from "./cards";
+import { dishArt } from "./kitchen";
 import { audioError } from "./audio";
 export const furnishings: Record<string, number> = {
   bed: 50,
@@ -39,25 +42,50 @@ export function fridge() {
       .map(([k, n]) =>
         row(item(k) + " × " + num(n), btn("take:" + k, "خذي واحدة", n < 1)),
       )
-      .join("") + btn("shop", "شراء مكوّنات"),
+      .join("") +
+      btn("shop", "شراء مكوّنات") +
+      btn("snack", "🥣 حضّري عصيدة الشوفان"),
   );
 }
 export function bag() {
   modal(
     "حقيبتي",
     "bag",
-    Object.keys(s.bag)
-      .filter((k) => s.bag[k])
-      .map((k) =>
-        row(
-          item(k) + " × " + num(s.bag[k]),
-          prices[k]
-            ? btn("sell:" + k, "بيع · " + coins(prices[k]))
-            : btn("shop", "شراء المزيد"),
-        ),
-      )
-      .join("") ||
-      "<p>حقيبتك فارغة. افتحي صندوق البريد الأحمر لتجدي هديّة من جدّتك.</p>",
+    available() +
+      " · 💎 " +
+      s.crystals +
+      btn("snack", "🥣 حضّري عصيدة الشوفان") +
+      btn("recipes", "📖 دفتر الوصفات") +
+      '<section class="goods">' +
+      Object.keys(s.bag)
+        .filter((k) => s.bag[k])
+        .map((k) => {
+          const food = meals(k);
+          return (
+            '<section class="good"><i>' +
+            (dishArt(k) || pic(k)) +
+            "</i><strong>" +
+            item(k) +
+            " × " +
+            s.bag[k] +
+            "</strong>" +
+            (food ? btn("meal:" + k, "تناول · +" + nutrition(k)) : "") +
+            (prices[k]
+              ? btn(
+                  (food ? "sellFood:" : "sell:") + k,
+                  "بيع · " + coins(prices[k]),
+                )
+              : food
+                ? ""
+                : btn("shop", "المزيد")) +
+            "</section>"
+          );
+        })
+        .join("") +
+      "</section>" +
+      (!Object.values(s.bag).some(Boolean)
+        ? "<p>افتحي البريد للحصول على هدية البداية.</p>"
+        : ""),
   );
 }
 export function shop() {
@@ -79,31 +107,44 @@ function listing(seeds: boolean) {
     .filter(([k]) => k.includes(" ") === seeds)
     .map(([k, n]) =>
       row(
-        item(k) + "<br><small>معكِ " + num(s.bag[k] || 0) + "</small>",
+        pic(k) +
+          " " +
+          item(k) +
+          "<br><small>معكِ " +
+          num(s.bag[k] || 0) +
+          "</small>",
         btn("buy:" + k, "شراء · " + coins(n), s.money < n),
       ),
     )
     .join("");
 }
 export function furniture() {
+  const owned = s.place === "annex" ? s.annex : s.items;
   modal(
     "الأثاث والزينة",
     "home",
     available() +
+      '<section class="goods">' +
       Object.entries(furnishings)
-        .map(([id, cost]) =>
-          row(
-            movable[id][0],
+        .sort(([a], [b]) => Number(!!owned[a]) - Number(!!owned[b]))
+        .map(([id, cost]) => {
+          const have = !!owned[id];
+          return (
+            '<section class="good"><i>' +
+            pic(id) +
+            "</i><strong>" +
+            movable[id][0] +
+            "</strong>" +
             btn(
               "furn:" + id,
-              (s.place === "annex" ? s.annex : s.items)[id]
-                ? "في البيت"
-                : coins(cost),
-              !!(s.place === "annex" ? s.annex : s.items)[id] || s.money < cost,
-            ),
-          ),
-        )
+              have ? "✓ في الغرفة" : "معاينة · " + coins(cost),
+              have || s.money < cost,
+            ) +
+            "</section>"
+          );
+        })
         .join("") +
+      "</section>" +
       btn("edit", "ترتيب البيت") +
       btn("garden:menu", "زينة الحديقة"),
   );
@@ -115,7 +156,15 @@ export function profile() {
     btn("styleShop", "خزانة سما") +
       row("المستوى " + num(level()), num(s.xp % 25) + " من 25 نقطة خبرة") +
       row("الأيام في القرية", num(s.day)) +
-      "<p>إنجازاتي</p>" +
+      row("⚡ الطاقة", Math.ceil(s.energy) + " / 100") +
+      row(
+        "🍴 الشبع",
+        Math.ceil(s.hunger) +
+          " / 100 · " +
+          (s.hunger <= 15 ? "جائعة جدًا" : s.hunger < 45 ? "جائعة" : "شبعانة"),
+      ) +
+      btn("rewards", "💎 المكافآت · " + s.crystals) +
+      "<p>🏆 إنجازاتي</p>" +
       milestones
         .map(([k, title, pay, ready]) =>
           row(
@@ -146,39 +195,96 @@ export function profile() {
       btn("journal", "مهامي"),
   );
 }
+export function rewards() {
+  modal(
+    "مكافآت اليوم",
+    "journal",
+    available() +
+      " · 💎 " +
+      s.crystals +
+      tasks()
+        .map((g) =>
+          row(
+            g.icon + " " + g.title,
+            btn(
+              "daily:" + g.id,
+              g.claimed ? "✓ استلمتِها" : "💎 1 · " + coins(6),
+              !g.complete || g.claimed,
+            ),
+          ),
+        )
+        .join("") +
+      btn("exchange", "استبدال 3 💎 مقابل " + coins(24), s.crystals < 3) +
+      "<p>تُضاف المكافآت المكتسبة تلقائيًا عند النوم.</p>",
+  );
+}
 export function journal() {
   modal(
     "مهام سما",
     "journal",
-    jobs
-      .map(([key, name, n, pay]) =>
-        row(
-          name,
-          (s.done[key] || 0) >= n
-            ? "<em>✓ تمّت</em>"
-            : num(s.done[key] || 0) + " من " + num(n) + " · " + coins(pay),
-        ),
-      )
-      .join("") +
-      "<p>مهام اليوم</p>" +
-      row("اجمعي صدفة عند البركة", s.daily.shell ? "✓" : "صدفة للبيع") +
-      row("اغسلي الصحون في المطبخ", s.daily.wash ? "✓" : "4 Coins") +
-      btn("recipes", "دفتر الوصفات") +
-      btn("profile", "الإنجازات والمكافآت"),
+    '<section class="dailyGrid">' +
+      tasks()
+        .map((g) =>
+          row(
+            g.icon +
+              " " +
+              g.title +
+              '<progress max="' +
+              g.total +
+              '" value="' +
+              g.count +
+              '"></progress>',
+            g.complete ? "✓" : g.count + "/" + g.total,
+          ),
+        )
+        .join("") +
+      "</section>" +
+      btn("rewards", "🎁 المكافآت") +
+      btn("profile", "🏆 الإنجازات") +
+      "<p>بداية جديدة</p>" +
+      jobs
+        .map(([key, name, n, pay]) =>
+          row(
+            name,
+            (s.done[key] || 0) >= n
+              ? "<em>✓ تمّت</em>"
+              : num(s.done[key] || 0) + " من " + num(n) + " · " + coins(pay),
+          ),
+        )
+        .join("") +
+      btn("recipes", "دفتر الوصفات"),
   );
 }
 export function map(area: Area) {
-  const list = (Object.keys(places) as Place[])
+  const list = (
+    [
+      "home",
+      "garden",
+      "cafe",
+      "dessert",
+      "boutique",
+      "decor",
+      "annex",
+      "orchard",
+      "studio",
+      "craft",
+    ] as Place[]
+  )
     .map((k) => {
       const here = s.place === k,
         owned = s.unlocked[k];
-      return row(
-        k === "cafe" ? s.cafeName.replace(/[^؀-ۿ 0-9]/g, "") : places[k],
-        btn(
-          "travel:" + k,
-          here ? "أنتِ هنا" : owned ? "زيارة" : "افتتاح · " + coins(costs[k]),
-          here || (!owned && s.money < costs[k]),
-        ),
+      const { art, detail } = destination(k);
+      return btn(
+        "travel:" + k,
+        art +
+          "<strong>" +
+          (k === "cafe" ? s.cafeName.replace(/[^؀-ۿ 0-9]/g, "") : places[k]) +
+          "</strong><small>" +
+          detail +
+          "</small><b>" +
+          (here ? "📍 هنا" : owned ? "زيارة ←" : "🔒 " + coins(costs[k])) +
+          "</b>",
+        here || (!owned && s.money < costs[k]),
       );
     })
     .join("");
@@ -186,10 +292,12 @@ export function map(area: Area) {
     "خريطة القرية",
     "map",
     available() +
+      '<section class="town">' +
       list +
+      "</section>" +
       "<p>وجهات قريبة</p>" +
       area.things
-        .filter((o) => !/^table\d/.test(o.id))
+        .filter((o) => !/^table\d/.test(o.id) && o.id !== "barista")
         .map((o) =>
           row(
             o.id.startsWith("plot")
@@ -225,15 +333,10 @@ export function settings() {
     slider("music", "الموسيقى") +
       slider("effects", "المؤثرات") +
       (audioError ? "<p>تعذّر تشغيل الصوت</p>" : "") +
-      row(
-        "جودة الرسوم",
-        btn("quality", ["اقتصادية", "تلقائية", "عالية"][s.quality]),
-      ) +
-      row("إرشادات اللعب", btn("help", "عرض")) +
-      row("تلميحات الشاشة", btn("hints", s.hints ? "مفعّلة" : "متوقّفة")) +
-      row("مرور الوقت", btn("speed", s.speed ? "مستمرّ" : "متوقّف")) +
-      btn("reset", "إعادة ضبط الكاميرا") +
-      btn("save", "حفظ التقدّم") +
+      row("دليل الحركة واللعب", btn("help", "عرض")) +
+      row("تلميحات الحركة", btn("hints", s.hints ? "إخفاء" : "إظهار")) +
+      "<p>☁ يُحفظ تقدّمكِ تلقائيًا على هذا الجهاز.</p>" +
+      btn("lock", "قفل اللعبة ونسيان كلمة السر") +
       (problem ? "<p>" + problem + "</p>" : ""),
   );
 }

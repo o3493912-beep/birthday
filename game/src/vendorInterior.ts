@@ -31,7 +31,7 @@ const ink = "#42232c",
   honey = "#ffbe57";
 const accents = ["#349e8d", "#6484c3", "#bd657a"],
   glazes = ["#ef8394", "#aa83c5", "#e07a45"];
-const names = ["لوز", "بندق", "مشمش"];
+const names = ["لوز", "بندق", "مشمش", "ليلى", "نور", "ورد", "توت", "فستق"];
 export function guestName(i: number) {
   return names[i % names.length];
 }
@@ -295,9 +295,21 @@ function oven(p: Obj) {
   }
 }
 function counters(a: Area, sweet: boolean, c: string, level: number) {
+  if (!sweet)
+    add(
+      a,
+      group(a.root, 1.74, 0, -3),
+      "barista",
+      "تحضير القهوة",
+      1.74,
+      -3,
+      0,
+      0,
+      1.08,
+    );
   for (const sign of [-1, 1]) {
     const x = sign * 1.769,
-      z = -2.613,
+      z = sweet ? -2.613 : -1.42,
       machine = sign === 1;
     const g = group(a.root, x, 0, z);
     box(g, wood, 0, 0.539, 0, 3.5, 1.013, 1.521, 0.051);
@@ -385,9 +397,28 @@ function seating(a: Area, c: string, sweet: boolean) {
   }
 }
 function visitor(a: Area, index: number, sweet: boolean, slot: number) {
-  const i = index % 3,
-    fur = ["#fff2d8", "#be7749", "#ffae56"][i],
-    suit = ["#bb78bf", "#3da7ae", "#df5b63"][i];
+  const person = index % names.length,
+    i = person % 3,
+    fur = [
+      "#fff2d8",
+      "#be7749",
+      "#ffae56",
+      "#e5bbb9",
+      "#b2a0ad",
+      "#f9d4a4",
+      "#e5e0f0",
+      "#ca9978",
+    ][person],
+    suit = [
+      "#bb78bf",
+      "#3da7ae",
+      "#df5b63",
+      "#678bcc",
+      "#ee795e",
+      "#4d8177",
+      "#e9ae42",
+      "#97bd58",
+    ][person];
   const side = slot ? 1 : -1;
   const base = group(a.root, 0, 0, 3.88),
     feet: import("three").Group[] = [];

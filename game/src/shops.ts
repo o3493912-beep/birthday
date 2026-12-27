@@ -50,6 +50,17 @@ const drinks = [
   },
   { name: "شاي بالكراميل", request: "شاي خفيف", ingredients: [3, 0, 4] },
 ];
+const special = {
+  name: "لاتيه الورد",
+  request: "حليب دافئ بعبير الورد",
+  ingredients: [0, 1, 6],
+};
+function recipeFor(i: number) {
+  const n = serial(i);
+  return ledger.roseAt && n >= ledger.roseAt && (n - ledger.roseAt) % 5 === 0
+    ? special
+    : drinks[n % drinks.length];
+}
 const menus = [
   ["قهوة مركّزة", "كاكاو", "ماتشا", "شاي"],
   ["ماء ساخن", "حليب دافئ", "حليب وثلج"],
@@ -60,12 +71,21 @@ const menus = [
     "بلا إضافات",
     "كراميل",
     "رغوة كثيفة",
+    "شراب الورد",
   ],
 ];
 const colors = [
   ["#80462b", "#582e27", "#88b965", "#d29348"],
   ["#ab6840", "#f7ce9d", "#f7e6cc"],
-  ["#fff4d8", "#6c3e33", "#fff9ef", "transparent", "#b97034", "#fff9eb"],
+  [
+    "#fff4d8",
+    "#6c3e33",
+    "#fff9ef",
+    "transparent",
+    "#b97034",
+    "#fff9eb",
+    "#fc9ab0",
+  ],
 ];
 const dessertIds = [
   "Honey cake",
@@ -134,13 +154,23 @@ function manage() {
               !!b.oven || s.money < 45,
             ),
           )) +
+      (!sweet
+        ? row(
+            "🌹 لاتيه الورد · +8 Coins",
+            btn(
+              "biz:rose",
+              b.roseAt ? "ضمن القائمة" : "32 Coins",
+              !!b.roseAt || s.money < 32,
+            ),
+          )
+        : "") +
       overview,
   );
 }
 function cupView() {
   const b = s.business;
   const n = b.stage || 0;
-  const cold = drinks[serial(selected) % drinks.length].ingredients[1] === 2;
+  const cold = recipeFor(selected).ingredients[1] === 2;
   const ingredients = Array.from({ length: n }, (_, i) => b["part" + i]);
   const layers = ingredients
     .map(
@@ -178,9 +208,7 @@ const sweet = () => s.place === "dessert";
 const prefix = () => (sweet() ? "pastry" : "coffee");
 const serial = (i: number) => ledger[prefix() + i] ?? i;
 const wanted = (i: number) =>
-  sweet()
-    ? dessertIds[serial(i) % dessertIds.length]
-    : drinks[serial(i) % drinks.length].name;
+  sweet() ? dessertIds[serial(i) % dessertIds.length] : recipeFor(i).name;
 const labels = (i: number) => (sweet() ? item(wanted(i)) : wanted(i));
 const guest = (i: number) => (i ? "guest2" : "guest");
 let seats: Area,
@@ -229,13 +257,13 @@ export function updateOrders() {
                 : status === "reading"
                   ? "تصفّح القائمة"
                   : !waiting(i)
-                    ? "في الطريق"
+                    ? "أهلًا وسهلًا"
                     : ready(i)
-                      ? "توصيل ← " + labels(i)
+                      ? "توصيل 🛎️ " + labels(i)
                       : labels(i);
           return btn(
             "order:" + i,
-            i + 1 + " · " + text,
+            i + 1 + " · " + guestName(serial(i)) + " · " + text,
             !waiting(i) || (!!carrying() && !ready(i)),
           );
         })
@@ -243,6 +271,7 @@ export function updateOrders() {
     : "";
   if (html !== signature) {
     strip.innerHTML = html;
+    strip.classList.toggle("delivering", business && !!carrying());
     signature = html;
   }
   strip.hidden = !business || open();
@@ -299,13 +328,14 @@ function machine() {
     );
     return;
   }
-  const recipe = drinks[serial(selected) % drinks.length],
+  const recipe = recipeFor(selected),
     b = ledger,
     n = b.stage || 0;
   const choices =
     n < 3
       ? '<div class="vendor-list">' +
         menus[n]
+          .slice(0, ledger.roseAt ? 7 : 6)
           .map((x, i) =>
             btn(
               "biz:step" + i,
@@ -361,6 +391,7 @@ function deliver(i: number, act: (a: string) => void) {
   const pay = sweet()
     ? prices[wanted(i)] + 6 + (fast ? 4 : 0) + (b.oven ? 3 : 0)
     : 12 +
+      (recipeFor(i) === special ? 8 : 0) +
       (favorite ? 5 : 0) +
       rating +
       (fast ? 4 : 0) +
@@ -373,6 +404,7 @@ function deliver(i: number, act: (a: string) => void) {
   b[sales] = (b[sales] || 0) + pay;
   b[p + "Tray"] = b[p + "Seat"] = b[p + "Start"] = 0;
   s.done[done] = (s.done[done] || 0) + 1;
+  s.daily[done] = (s.daily[done] || 0) + 1;
   earn(pay);
   act("cheer");
   fx("reward");
@@ -404,6 +436,13 @@ export function shopAction(
     return;
   }
   const sweet = s.place === "dessert";
+  if (action === "rose" && !sweet && !b.roseAt && spend(32)) {
+    b.roseAt = Math.max(serial(0), serial(1)) + 1;
+    fx("unlock");
+    manage();
+    toast("أُضيف لاتيه الورد للطلبات القادمة");
+    return;
+  }
   if (action === "oven" && sweet && !b.oven && spend(45)) {
     b.oven = 1;
     fx("unlock");
@@ -447,11 +486,11 @@ export function shopAction(
     machine();
   } else if (
     !sweet &&
-    /^step[0-5]$/.test(action) &&
+    /^step[0-6]$/.test(action) &&
     menus[b.stage || 0]?.[idx]
   ) {
     const n = b.stage || 0,
-      recipe = drinks[serial(selected) % drinks.length];
+      recipe = recipeFor(selected);
     if (recipe.ingredients[n] !== idx) {
       b[p + "Mistakes"] = (b[p + "Mistakes"] || 0) + 1;
       fx("error");
@@ -478,7 +517,7 @@ export function shopAction(
     b[p + "Tray"] = action === "flower" ? 2 : action === "berry" ? 3 : 1;
     fx("place");
     closeMenu();
-    toast("المسي الطاولة " + (selected + 1) + " للتوصيل");
+    toast("جاهز! اضغطي على توصيل إلى " + guestName(serial(selected)));
   }
   return true;
 }

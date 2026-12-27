@@ -50,6 +50,12 @@ const counts = () => ({}) as Record<string, number>;
 const initial = {
   version: 2,
   day: 1,
+  energy: 100,
+  hunger: 85,
+  crystals: 0,
+  sleeping: false,
+  mailDay: 0,
+  wallTone: 0,
   time: 480,
   money: 25,
   xp: 0,
@@ -92,7 +98,7 @@ const initial = {
   achievements: counts(),
   music: 0.4,
   effects: 0.65,
-  quality: 1,
+  quality: 2,
   wallpaper: 0,
   floor: 0,
 };
@@ -120,8 +126,19 @@ function decode(raw: string): Save {
   if (data.version === 1) d.place = d.inside ? "home" : "garden";
   if (!Object.hasOwn(places, d.place)) throw Error("مكان غير صالح");
   d.inside = d.place !== "garden";
+  d.speed = 1;
+  d.quality = 2;
+  if (data.energy === undefined)
+    d.energy = Math.min(100, Math.max(0, (1380 - d.time) / 9));
+  if (data.mailDay === undefined && d.done?.mail) d.mailDay = d.day;
+  if (d.time < 480) d.time = 1380;
   for (const k of [
     "day",
+    "energy",
+    "hunger",
+    "mailDay",
+    "crystals",
+    "wallTone",
     "time",
     "money",
     "xp",
@@ -242,6 +259,7 @@ export function earn(n: number) {
   s.xp += Math.ceil(n / 2);
 }
 export function record(id: string) {
+  s.daily[id] = (s.daily[id] || 0) + 1;
   const n = (s.done[id] = (s.done[id] || 0) + 1);
   const goal = jobs.find((j) => j[0] === id);
   if (goal && goal[2] === n) {

@@ -1,4 +1,3 @@
-import { s } from "./state";
 import * as T from "three";
 export const renderer = new T.WebGLRenderer({
   antialias: true,
@@ -31,17 +30,17 @@ scene.add(sun, light);
 scene.background = new T.Color("#9fe4f6");
 scene.fog = new T.FogExp2("#fff2da", 0.022);
 function resize() {
-  camera.aspect = innerWidth / innerHeight;
+  const width = document.documentElement.clientWidth,
+    height = document.documentElement.clientHeight;
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  renderer.shadowMap.enabled = s.quality !== 0;
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio, [1, mobile ? 1.28 : 1.6, 1.85][s.quality]),
-  );
-  renderer.setSize(innerWidth, innerHeight);
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.85));
+  renderer.setSize(width, height);
 }
 window.addEventListener("resize", resize);
 resize();
-export const quality = resize;
+
 const bulb = new T.PointLight(0xffad4d, 6, 5);
 scene.add(bulb);
 const sky = new T.Color("#98ddfa"),

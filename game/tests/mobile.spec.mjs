@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { returning } from "./legacy.mjs";
+test.beforeEach(returning);
 import { pathToFileURL } from "node:url";
 test.use({
   channel: "msedge",
@@ -93,7 +95,7 @@ test("Arabic touch journey", async ({ page: p }) => {
   expect((await state()).plots[0].water).toBeGreaterThan(0);
   await tap("gear");
   await p.locator("#music").tap();
-  await tap("save");
+  await tap("close");
   console.log("audio", await p.evaluate(() => sounds.slice(0, 5)));
   expect(
     await p.evaluate(
@@ -117,11 +119,16 @@ test("Arabic touch journey", async ({ page: p }) => {
   await tap("rotate");
   await expect.poll(async () => (await state()).items.seat2[2]).toBe(0);
   await tap("paint");
+  await tap("sample:paint:1");
+  await tap("apply");
   expect((await state()).paints.homeseat2).toBe(1);
   await shot("edit-mobile");
   await tap("resell");
+  await tap("sellConfirm");
   expect((await state()).items.seat2).toBeUndefined();
   await tap("wallpaper");
+  await tap("sample:wallpaper:1");
+  await tap("apply");
   await tap("finish");
   await tap("map");
   await tap("travel:garden");
@@ -266,7 +273,7 @@ test("offline and recovery", async ({ page: p }) => {
   await p.goto(pathToFileURL("My Little World.html").href);
   await p.waitForSelector("#player");
   await p.locator("#gear").tap();
-  await p.locator("[data-do=save]").tap();
+  await p.locator("[data-do=close]").tap();
   await expect.poll(() => p.evaluate(() => window.looping)).toBeGreaterThan(60);
   await p.addInitScript((k) => {
     if (sessionStorage.injected) return;
@@ -309,7 +316,7 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
   };
   await p.goto(process.env.GAME_URL || "http://127.0.0.1:5192/birthday/");
   await tap("gear");
-  await tap("save");
+  await tap("close");
   await p.addInitScript((k) => {
     if (sessionStorage.funded) return;
     sessionStorage.funded = "1";
@@ -346,21 +353,25 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
     glasses: 1,
   });
   expect(saved.owned.hair1).toBe(1);
+  await tap("collection:hair");
   await tap("look:hair:0");
   await tap("wear:hair:0");
   await tap("profile");
   await tap("styleShop");
+  await tap("collection:hair");
   await tap("look:hair:1");
   await tap("wear:hair:1");
   expect((await state()).money).toBe(saved.money);
   await visit("decor");
   await go("shelf");
   await tap("furn:shelf");
+  await tap("apply");
   expect((await state()).items.shelf).toBeTruthy();
   await visit("annex", true);
   await tap("home");
   await tap("furniture");
   await tap("furn:sofa");
+  await tap("apply");
   expect((await state()).annex.sofa).toBeTruthy();
   await tap("home");
   await tap("edit");
@@ -378,6 +389,8 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
   }
   await tap("rotate");
   await tap("paint");
+  await tap("sample:paint:1");
+  await tap("apply");
   const moved = (await state()).annex.sofa;
   expect(moved[1]).toBeLessThan(0);
   expect(moved[2]).toBe(1);
@@ -425,7 +438,7 @@ test("Offline pastry counter and new recipes on a small phone", async ({
       .tap({ timeout: 13000 });
   await p.goto(pathToFileURL("My Little World.html").href);
   await tap("gear");
-  await tap("save");
+  await tap("close");
   await p.addInitScript((k) => {
     if (sessionStorage.recipeTest) return;
     sessionStorage.recipeTest = "1";

@@ -32,6 +32,7 @@ export class Follow {
     walls: T.Group[],
     editing: boolean,
     fitting = false,
+    wallPreview = false,
   ) {
     const inside = !!walls.length;
     this.angle += dt * 1.84 * (+keys.has("q") - +keys.has("e"));
@@ -67,9 +68,40 @@ export class Follow {
           Math.atan2(4.87, Math.max(0.12, hit.distanceTo(this.center) - 0.21)),
         );
     }
+    // Raise the sightline over tall furnishings. Keep every indoor mesh visible.
+    if (inside && !editing && !fitting)
+      for (const o of a.walls) {
+        const dx = o.x - pos.x,
+          dz = o.z - pos.z,
+          depth = dx * u + dz * v;
+        if (
+          depth <= 0 ||
+          depth > this.radius ||
+          Math.abs(dx * v - dz * u) >
+            (Math.abs(v) * o.w + Math.abs(u) * o.d) / 2 + 0.13
+        )
+          continue;
+        const h =
+          ["closet", "fridge", "sink", "clock", "shelf"].includes(o.id) ||
+          o.id.startsWith("display")
+            ? 2.8
+            : o.id === "machine"
+              ? 2.05
+              : 1.25;
+        pitch = Math.max(
+          pitch,
+          Math.atan2(
+            h - 1,
+            Math.max(
+              0.12,
+              depth - (Math.abs(u) * o.w + Math.abs(v) * o.d) * 0.5,
+            ),
+          ),
+        );
+      }
     this.pitch = damp(
       this.pitch,
-      editing ? 1.21 : Math.min(1.24, pitch),
+      wallPreview ? 0.38 : editing ? 1.21 : Math.min(1.24, pitch),
       12,
       dt,
     );
@@ -77,7 +109,9 @@ export class Follow {
     this.radius = damp(
       this.radius,
       editing
-        ? Math.max(13.1, 15 / camera.aspect)
+        ? wallPreview
+          ? Math.max(10, 8 / camera.aspect)
+          : Math.max(13.1, 15 / camera.aspect)
         : fitting
           ? 5.7
           : this.zoom *
@@ -93,7 +127,8 @@ export class Follow {
     camera.updateMatrixWorld();
     for (const wall of walls)
       wall.visible =
-        !editing && wall.position.x * u + wall.position.z * v < 0.21;
+        (!editing || wallPreview) &&
+        wall.position.x * u + wall.position.z * v < 0.21;
     for (const o of a.walls) {
       if (!inside && !o.id && o.w < 2) {
         const dx = o.x - this.center.x,
@@ -138,25 +173,6 @@ export class Follow {
         ) as T.Mesh;
         model.userData.solid ??= model.material;
         model.material = obscure ? ghost : model.userData.solid;
-      }
-      if (inside && o.id && o.id !== "exit") {
-        const dx = o.x - this.center.x,
-          dz = o.z - this.center.z,
-          t = dx * u + dz * v;
-        const h =
-          o.id.startsWith("display") ||
-          ["closet", "shelf", "fridge", "sink"].includes(o.id)
-            ? 2.69
-            : 1.22;
-        o.node.visible =
-          editing ||
-          !(
-            t > 0 &&
-            t < r + 1 &&
-            Math.abs(dx * v - dz * u) <
-              (Math.abs(v) * o.w + Math.abs(u) * o.d) * 0.5 + 0.14 &&
-            0.77 + t * Math.tan(this.pitch) < h
-          );
       }
     }
   }

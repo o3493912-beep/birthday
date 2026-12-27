@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { returning, endpoint } from "./legacy.mjs";
+test.beforeEach(returning);
 test.use({
   channel: process.env.BROWSER_CHANNEL || "msedge",
   viewport: { width: 1280, height: 800 },
@@ -34,7 +36,7 @@ test("Sama’s first day", async ({ page: p }) => {
   await p.waitForSelector("#player");
   await delay(1600);
   await p.mouse.click(779, 310);
-  await see("حبيبتي سما");
+  await see("عزيزتي سما");
   expect((await state()).money).toBe(33);
   await click("close");
   await go("plot0");
@@ -86,6 +88,8 @@ test("Sama’s first day", async ({ page: p }) => {
   expect((await state()).items.seat2[1]).toBeLessThan(1);
   expect((await state()).items.seat2[2]).toBe(0);
   await click("style");
+  await click("sample:style:1");
+  await click("apply");
   await click("finish");
   await click("map");
   await click("travel:garden");
@@ -146,10 +150,10 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
   await p.goto(process.env.GAME_URL || "http://127.0.0.1:5192/birthday/");
   await p.waitForSelector("#player");
   await click("gear");
-  await click("speed");
+  await expect(p.locator("[data-do=speed]")).toHaveCount(0);
   await click("hints");
-  await click("save");
-  expect((await state()).speed).toBe(0);
+  await click("close");
+  expect((await state()).speed).toBe(1);
   await go("pond");
   await expect
     .poll(async () => (await state()).bag.Shell, { timeout: 12000 })
@@ -161,6 +165,7 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
   await click("buy:Milk");
   await click("furniture");
   await click("furn:fern");
+  await click("apply");
   expect((await state()).items.fern).toBeTruthy();
   await p.waitForTimeout(800);
   await p.mouse.click(494, 416);
@@ -171,11 +176,14 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
   await shot("seat");
   await p.keyboard.press("f");
   await go("closet");
+  await click("look:dress:1");
   await click("dress:1");
   expect((await state()).outfit).toBe(1);
   await go("bed");
   await click("sleep");
-  expect((await state()).day).toBe(2);
+  await expect
+    .poll(async () => (await state()).day, { timeout: 18000 })
+    .toBe(2);
   await p.reload();
   await p.waitForSelector("#player");
   await expect(p.locator("#place")).toContainText("بيت الورد");
@@ -196,8 +204,10 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
   await p.mouse.up();
   await p.waitForTimeout(800);
   await shot("wall");
-  await click("gear");
-  await click("reset");
+  await p.mouse.move(856, 414);
+  await p.mouse.down();
+  await p.mouse.move(330, 414, { steps: 10 });
+  await p.mouse.up();
   await p.waitForTimeout(800);
   await p.keyboard.press("f");
   await p.waitForTimeout(810);
@@ -207,7 +217,9 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
   await shot("wide");
   expect(errors).toEqual([]);
 });
-test("Portable edition runs without a network", async ({ page: p }) => {
+test("Portable edition needs only the password endpoint", async ({
+  page: p,
+}) => {
   const { pathToFileURL } = await import("node:url");
   const requests = [],
     errors = [];
@@ -221,11 +233,11 @@ test("Portable edition runs without a network", async ({ page: p }) => {
   await p.waitForTimeout(1100);
   await p.screenshot({ path: test.info().outputPath("garden.png") });
   await p.mouse.click(779, 310);
-  await expect(p.locator("#modal")).toContainText("حبيبتي سما", {
+  await expect(p.locator("#modal")).toContainText("عزيزتي سما", {
     timeout: 12000,
   });
   await p.reload();
   await expect(p.locator("#amount")).toHaveText("33 Coins");
-  expect(requests).toEqual([]);
+  expect(requests).toEqual([endpoint, endpoint]);
   expect(errors).toEqual([]);
 });

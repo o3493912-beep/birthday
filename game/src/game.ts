@@ -1,4 +1,5 @@
 import * as T from "three";
+import { remember } from "./access";
 import { scene, camera, renderer, draw, lighting } from "./engine";
 import { Area, garden, Thing } from "./world";
 import { fitting, workshop, flowers } from "./lifestyle";
@@ -43,7 +44,12 @@ import {
 import { coins, num, item, places, type Place } from "./arabic";
 import { fx, setVolume } from "./audio";
 import { stick } from "./controller";
-import { quality } from "./engine";
+import { makeRoutine } from "./routine";
+import { letter, claimDaily, meals } from "./daily";
+import { chooser, currentDesign, purchase, type Draft } from "./design";
+import { rewards } from "./menus";
+import "./life.css";
+let draft: Draft | undefined;
 import { problem, milestones } from "./state";
 import {
   shop,
@@ -65,11 +71,18 @@ function domestic() {
   return s.place === "home" || s.place === "annex";
 }
 function interior() {
+  const chosen = draft;
+  const option = (k: "floor" | "wallpaper" | "style" | "wallTone") =>
+    chosen?.kind === k ? chosen.index : s[k];
+  const layoutView =
+    chosen?.kind === "furn"
+      ? { ...contents(), [chosen.id]: chosen.position }
+      : contents();
   return s.place === "cafe" || s.place === "dessert"
     ? shopScene(s.place)
     : home(
         domestic()
-          ? contents()
+          ? layoutView
           : s.place === "decor"
             ? {
                 ...layout,
@@ -80,11 +93,14 @@ function interior() {
                 seat3: [-3, -0.1, 0],
               }
             : {},
-        domestic() ? s.style : s.place === "orchard" ? 1 : 2,
-        s.wallpaper,
-        s.floor,
+        domestic() ? option("style") : s.place === "orchard" ? 1 : 2,
+        option("wallpaper"),
+        option("floor"),
         s.place,
-        s.paints,
+        chosen?.kind === "paint"
+          ? { ...s.paints, [s.place + selected]: chosen.index }
+          : s.paints,
+        option("wallTone"),
       );
 }
 const colors = ["#ed5550", "#3daba2", "#9660c6"];
@@ -141,7 +157,7 @@ function persist() {
 let beforeFit: Pick<Follow, "angle" | "zoom" | "elevation"> | undefined;
 function model(look: typeof s.look) {
   dispose(sama.root);
-  sama = makeSama(colors[s.outfit], look);
+  sama = makeSama(colors[look.dress ?? s.outfit], look);
   root.add(sama.root);
   attachTray(sama.root);
 }
@@ -186,6 +202,13 @@ function travel(place: Place) {
   finishEdit();
   scene.remove(area.root);
   s.place = place;
+  if (place === "annex" && !s.done.studioSetup) {
+    if (!Object.keys(s.annex).length) {
+      s.annex.table = [-3, -1, 0];
+      s.annex.fern = [-4, -3, 0];
+    }
+    s.done.studioSetup = 1;
+  }
   s.inside = inside;
   if (inside) {
     dispose(room.a.root);
@@ -208,6 +231,7 @@ function travel(place: Place) {
   canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 495 });
 }
 function go(o: Thing) {
+  if (s.place === "cafe" && o.id === "machine") o = find("barista");
   stop();
   closeMenu();
   if (close(o, pos)) {
@@ -230,7 +254,14 @@ function interact(o: Thing) {
   if (id === "door" || id === "exit") {
     travel(s.inside ? "garden" : "home");
   } else if (s.place === "cafe" || s.place === "dessert") {
-    shopAction("visit:" + id, act, rebuild, (id) => go(find(id)));
+    if (id === "machine" && s.place === "cafe") return go(find("barista"));
+    if (id === "barista") face = 0;
+    shopAction(
+      "visit:" + (id === "barista" ? "machine" : id),
+      act,
+      rebuild,
+      (id) => go(find(id)),
+    );
   } else if (s.place === "decor") {
     const cost = furnishings[id];
     modal(
@@ -255,7 +286,7 @@ function interact(o: Thing) {
     } else if (s.place === "craft") workshop(i, false, act);
     else
       fitting(
-        "look:" +
+        "display:" +
           (s.place === "studio"
             ? ["fabric", "pattern", "cut"]
             : ["hair", "cut", "hat"])[i],
@@ -264,16 +295,21 @@ function interact(o: Thing) {
   } else if (id === "rug") menu("edit");
   else if (id === "mail") {
     const first = !s.done.mail;
+    const msg = letter();
     if (first) {
       give("Berry seed", 3);
       give("Tulip bulb", 2);
-      reward("mail", "أضفنا البذور إلى حقيبتك");
+      reward("mail", "هدية من جدّتكِ");
     }
     modal(
-      "رسالة من جدّتك",
+      "رسالة من " + msg.from,
       "journal",
-      "<p>حبيبتي سما،</p><p>أصبح بيت الورد لكِ! وضعتُ في الظرف ثلاث بذور فراولة وبصلتين من التوليب. أزيلي الأعشاب من الأحواض الخشبية، ثم ازرعي ما تحبّين واسقيه.</p><p>أنتظر أن أتذوّق أوّل كيكة فراولة من صنع يديكِ.</p><p>مع حبّي، جدّتك</p>" +
-        btn("close", first ? "احتفظي بالرسالة" : "إغلاق الرسالة"),
+      '<section class="letter"><strong>عزيزتي سما،</strong><p>' +
+        msg.body +
+        "</p><b>🎁 " +
+        msg.gift +
+        "</b></section>" +
+        btn("close", "احتفظي بالرسالة"),
     );
   } else if (id === "pond") {
     if (!s.daily.shell) {
@@ -288,7 +324,15 @@ function interact(o: Thing) {
     fx("fridge");
     if (!s.done.food) reward("food", "اكتشفتِ مؤونة البيت");
     fridge();
-  } else if (id === "oven" || id === "table") recipes();
+  } else if (id === "table" && s.place === "annex")
+    modal(
+      "مشغل الزهور",
+      "home",
+      flowers.map((f, i) => btn("arrange:" + i, "💐 " + item(f))).join("") +
+        btn("recipes", "الوصفات"),
+    );
+  else if (id === "table") bag();
+  else if (id === "oven") recipes();
   else if (id === "sink") {
     if (!s.daily.wash) {
       s.daily.wash = 1;
@@ -298,23 +342,8 @@ function interact(o: Thing) {
       toast("صحون نظيفة! ربحتِ 4 Coins");
     } else toast("الصحون نظيفة ولامعة.");
   } else if (id === "closet") {
-    modal(
-      "خزانة الملابس",
-      "face",
-      btn("styleShop", "تصفّح الخزانة") +
-        ["أحمر الخشخاش", "فيروزي", "بنفسجي الخزامى"]
-          .map((c, i) =>
-            row(
-              c,
-              btn(
-                "dress:" + i,
-                i === s.outfit ? "ترتدينه" : "ارتديه",
-                i === s.outfit,
-              ),
-            ),
-          )
-          .join(""),
-    );
+    fx("door");
+    fitting("closet:dress", preview);
   } else if (id === "night") {
     s.lamp = !s.lamp;
     toast(s.lamp ? "أضأتِ المصباح" : "أطفأتِ المصباح");
@@ -343,7 +372,7 @@ function interact(o: Thing) {
     modal(
       "ساعة البندول",
       "sun",
-      row("مرور الوقت", btn("toggleTime", s.speed ? "إيقاف" : "تشغيل")),
+      row("موعد النوم", "11:00 م") + btn("sleep", "الاستعداد للنوم"),
     );
   else if (id === "fern") {
     if (!s.daily.fern) {
@@ -362,13 +391,18 @@ function recipes() {
     s.place === "dessert" || (s.place === "home" && close(find("oven"), pos)),
   );
 }
-function nextDay() {
-  s.day++;
-  s.daily = {};
-  s.fridge.Milk++;
-  toast("اليوم " + num(s.day) + " · وصلكِ الحليب");
+function cancelPreview() {
+  if (draft) {
+    if (draft.kind === "furn") finishEdit();
+    draft = undefined;
+    rebuild();
+  }
 }
 function menu(key: string) {
+  if (routine.busy) {
+    routine.command(key);
+    return;
+  }
   const [id, arg] = key.split(":");
   if (id === "use") {
     if (sitSpot) stand();
@@ -379,6 +413,11 @@ function menu(key: string) {
   if (
     editing &&
     ![
+      "sample",
+      "apply",
+      "close",
+      "wallTone",
+      "sellConfirm",
       "paint",
       "resell",
       "rotate",
@@ -390,9 +429,40 @@ function menu(key: string) {
   )
     finishEdit();
   stop();
-  if (id === "close") closeMenu();
-  else if (id === "look" || id === "wear" || id === "styleShop")
+  if (id === "close") {
+    cancelPreview();
+    closeMenu();
+  } else if (id === "rewards") rewards();
+  else if (id === "daily") {
+    const msg = claimDaily(arg);
+    if (msg) {
+      fx("reward");
+      toast(msg);
+    }
+    rewards();
+  } else if (id === "exchange" && s.crystals >= 3) {
+    s.crystals -= 3;
+    earn(24);
+    fx("reward");
+    rewards();
+  } else if (id === "meal" && s.bag[arg] && meals(arg)) routine.meal(arg);
+  else if (id === "snack") routine.meal();
+  else if (id === "sellFood" && s.bag[arg] && prices[arg])
+    modal(
+      "بيع " + item(arg),
+      "bag",
+      btn("sell:" + arg, "تأكيد البيع · " + coins(prices[arg])) +
+        btn("bag", "رجوع"),
+    );
+  else if (
+    id === "look" ||
+    id === "wear" ||
+    id === "styleShop" ||
+    id === "catalog" ||
+    id === "collection"
+  )
     fitting(key, preview);
+  else if (id === "arrange") workshop(+arg, false, act);
   else if (id === "work") workshop(+arg, true, act);
   else if (id === "shop") shop();
   else if (id === "bag") bag();
@@ -411,23 +481,16 @@ function menu(key: string) {
       profile();
       toast("إنجاز جديد · " + goal[1] + " · " + coins(goal[2]));
     }
-  } else if (id === "quality") {
-    s.quality = (s.quality + 1) % 3;
-    quality();
-    settings();
-  } else if (id === "toggleTime") {
-    s.speed = 1 - s.speed;
-    closeMenu();
-  } else if (id === "speed" || id === "hints") {
-    if (id === "speed") s.speed = 1 - s.speed;
-    else s.hints = !s.hints;
+  } else if (id === "hints") {
+    s.hints = !s.hints;
     settings();
   } else if (id === "reset") {
     resetCamera();
     closeMenu();
-  } else if (id === "save") {
-    closeMenu();
-    toast(persist() ? "حفظنا تقدّمك على هذا الجهاز" : problem);
+  } else if (id === "lock") {
+    persist();
+    remember("");
+    location.reload();
   } else if (id === "map") map(area);
   else if (id === "go") go(find(arg));
   else if (id === "travel" || id === "unlock") {
@@ -464,16 +527,13 @@ function menu(key: string) {
           btn("map", "العودة إلى الخريطة"),
       );
   } else if (id === "sleep") {
-    nextDay();
-    s.time = 480;
-    closeMenu();
-    canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 840 });
+    routine.sleep();
   } else if (id === "take" && s.fridge[arg]) {
     give(arg);
     s.fridge[arg]--;
     fx("pick");
     fridge();
-  } else if (id === "sell" && s.bag[arg]) {
+  } else if (id === "sell" && s.bag[arg] && prices[arg]) {
     give(arg, -1);
     earn(prices[arg]);
     fx("serve");
@@ -496,13 +556,10 @@ function menu(key: string) {
   else if (id === "biz" || id === "order")
     shopAction(key, act, rebuild, (id) => go(find(id)));
   else if (id === "dress") {
-    dispose(sama.root);
     s.outfit = +arg;
     s.look.fabric = 0;
     s.look.cut = 0;
-    sama = makeSama(colors[s.outfit], s.look);
-    root.add(sama.root);
-    attachTray(sama.root);
+    model(s.look);
     act("cheer");
     closeMenu();
   } else if (id === "home")
@@ -525,12 +582,45 @@ function menu(key: string) {
     cam.angle = 0;
     editBar();
   } else if (id === "finish") finishEdit();
-  else if (id === "paint" && selected) {
-    const k = s.place + selected;
-    s.paints[k] = ((s.paints[k] || 0) + 1) % 4;
+  else if (
+    ["style", "wallpaper", "floor", "wallTone", "paint", "sample"].includes(id)
+  ) {
+    const kind = (id === "sample" ? arg : id) as Parameters<typeof chooser>[0];
+    if (kind === "wallTone" || kind === "wallpaper") cam.angle = 0;
+    draft = chooser(
+      kind,
+      id === "sample"
+        ? Number(key.split(":")[2])
+        : currentDesign(kind, selected),
+    );
+    if (id === "sample") rebuild();
+  } else if (id === "apply" && draft) {
+    const d = draft;
+    draft = undefined;
+    if (d.kind === "furn") {
+      if (spend(furnishings[d.id])) contents()[d.id] = d.position;
+      finishEdit();
+      toast("وصلت القطعة إلى بيتكِ");
+    } else {
+      if (d.kind === "paint") s.paints[s.place + selected] = d.index;
+      else s[d.kind] = d.index;
+      s.daily.decorate = 1;
+      reward("decor", "جدّدتِ ديكور الغرفة");
+    }
+    closeMenu();
     rebuild();
     fx("place");
-  } else if (id === "resell" && selected && contents()[selected]) {
+  } else if (id === "resell" && selected) {
+    modal(
+      "بيع " + movable[selected][0],
+      "home",
+      btn(
+        "sellConfirm",
+        "تأكيد البيع · " + coins(Math.floor(furnishings[selected] / 2)),
+      ) + btn("close", "إلغاء"),
+    );
+  } else if (id === "sellConfirm" && selected && contents()[selected]) {
+    closeMenu();
     s.money += Math.floor(furnishings[selected] / 2);
     delete contents()[selected];
     delete s.paints[s.place + selected];
@@ -543,23 +633,19 @@ function menu(key: string) {
     if (!place(selected, x, z, (r + 1) % 4))
       toast("انقلي القطعة إلى مكان أوسع أولًا.");
     else fx("place");
-  } else if (id === "style" || id === "wallpaper" || id === "floor") {
-    s[id] = (s[id] + 1) % 3;
-    fx("place");
-    rebuild();
-    reward("decor", "جدّدتِ ديكور الغرفة");
   } else if (id === "furn" && !contents()[arg] && s.money >= furnishings[arg]) {
     if (!domestic()) travel("home");
-    closeMenu();
-    for (let z = 2.87; z > -3.4 && !contents()[arg]; z -= 0.5)
+    for (let z = 2.87; z > -3.4 && !draft; z -= 0.5)
       for (let x = 4.51; x > -4.8; x -= 0.5)
-        if (place(arg, x, z, 0)) {
-          spend(furnishings[arg]);
-          fx("place");
-          toast("وصلت القطعة إلى بيتكِ");
+        if (place(arg, x, z, 0, true)) {
+          draft = purchase(arg, [x, z, 0]);
+          editing = true;
+          selected = "";
+          cam.angle = 0;
+          rebuild();
           break;
         }
-    if (!contents()[arg]) toast("أعيدي ترتيب الأثاث لتوفير مساحة.");
+    if (!draft) toast("أعيدي ترتيب الأثاث لتوفير مساحة.");
   }
   hud();
   persist();
@@ -591,7 +677,8 @@ function editBar() {
       ? btn("paint", "طلاء") +
         btn("resell", "بيع · " + coins(Math.floor(furnishings[selected] / 2)))
       : "") +
-    btn("style", "ألوان") +
+    btn("style", "الأقمشة") +
+    btn("wallTone", "لون الحائط") +
     btn("wallpaper", "الجدران") +
     btn("floor", "الأرضية") +
     btn("finish", "تمّ");
@@ -604,7 +691,7 @@ function finishEdit() {
   $("dock").hidden = false;
   hud();
 }
-function place(id: string, x: number, z: number, r: number) {
+function place(id: string, x: number, z: number, r: number, test = false) {
   const [, w, d] = movable[id],
     a = r % 2 ? d : w,
     b = r % 2 ? w : d;
@@ -625,6 +712,8 @@ function place(id: string, x: number, z: number, r: number) {
     return false;
   if (Math.abs(pos.x - x) < a / 2 + 0.33 && Math.abs(pos.z - z) < b / 2 + 0.33)
     return false;
+  if (test) return true;
+  s.daily.decorate = 1;
   const o = find(id);
   contents()[id] = [x, z, r];
   if (!o) rebuild();
@@ -682,13 +771,14 @@ $("ui").addEventListener("click", (e) => {
   if (key) {
     fx("click");
     menu(key);
-  } else if (el === $("modal")) closeMenu();
+  } else if (el === $("modal")) menu("close");
 });
 window.addEventListener("keydown", (e) => {
+  if (routine.busy) return;
   const k = e.key.toLowerCase();
   if (e.target instanceof HTMLInputElement) return;
   if (k === "escape") {
-    if (open()) closeMenu();
+    if (open()) menu("close");
     else if (editing) finishEdit();
     else stand();
     return;
@@ -773,7 +863,7 @@ function release() {
   stick.set(0, 0);
 }
 pad.onpointerdown = (e) => {
-  if (finger >= 0) return;
+  if (finger >= 0 || routine.busy) return;
   stand();
   walk.cancel();
   finger = e.pointerId;
@@ -803,6 +893,7 @@ let down = false,
   dx = 0,
   dz = 0;
 canvas.onpointerdown = (e) => {
+  if (routine.busy) return;
   canvas.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, e);
   if (fingers.size > 1) {
@@ -917,6 +1008,36 @@ canvas.onpointercancel = () => {
 canvas.onwheel = (e) => {
   cam.zoom += T.MathUtils.clamp(e.deltaY, -180, 180) * 0.009;
 };
+const routine = makeRoutine(
+  root,
+  walk,
+  cam,
+  () => area,
+  (sleep) => {
+    cancelPreview();
+    closeMenu();
+    finishEdit();
+    release();
+    stand();
+    stop();
+    fingers.clear();
+    down = false;
+    if (beforeFit) {
+      beforeFit = undefined;
+      model(s.look);
+    }
+    if (sleep) {
+      if (!(domestic() && find("bed")))
+        travel(s.items.bed || !s.annex.bed ? "home" : "annex");
+    } else if (s.place !== "home") travel("home");
+  },
+  () => {
+    resetCamera();
+    stop();
+    act("cheer", 0.94);
+  },
+  persist,
+);
 let stride = 0;
 let last = 0,
   lastSaved = 0;
@@ -924,10 +1045,11 @@ function tick(ms: number) {
   const dt = Math.min(0.1, Math.max(0.001, (ms - last) * 0.001));
   last = ms;
   now += dt;
+  routine.time(dt);
   if (now > until) action = "";
   if (open() || walk.velocity.lengthSq() > 0.001) label.hidden = true;
   const speed =
-    open() || editing || sitSpot
+    open() || editing || sitSpot || (routine.busy && !routine.walking())
       ? 0
       : walk.update(dt, root, area, s.inside, cam.yaw, interact);
   if (speed > 0.1) {
@@ -942,11 +1064,29 @@ function tick(ms: number) {
   if (face !== undefined) turn(root, face, dt);
   const offset =
     sitSpot && original ? sitSpot.clone().sub(original) : new T.Vector3();
-  sama.root.position.lerp(
-    offset.applyAxisAngle(new T.Vector3(0, 1, 0), -root.rotation.y),
-    1 - Math.exp(-8 * dt),
+  if (!routine.busy || routine.walking())
+    sama.root.position.lerp(
+      offset.applyAxisAngle(new T.Vector3(0, 1, 0), -root.rotation.y),
+      1 - Math.exp(-8 * dt),
+    );
+  const pose = routine.update(dt, sama.root);
+  sama.animate(
+    now,
+    dt,
+    speed,
+    pose || (routine.hungry && !speed ? "hungry" : action),
+    routine.holding || (hasTray() && !beforeFit),
   );
-  sama.animate(now, dt, speed, action, hasTray() && !beforeFit);
+  if (domestic() && find("closet"))
+    for (const d of [-1, 1]) {
+      const hinge = find("closet").node.getObjectByName("closet" + d)!;
+      hinge.rotation.y = T.MathUtils.damp(
+        hinge.rotation.y,
+        beforeFit ? d * 1.45 : 0,
+        6,
+        dt,
+      );
+    }
   area.tick(now);
   updateOrders();
   if (s.place === "home") {
@@ -960,16 +1100,6 @@ function tick(ms: number) {
       dt,
     );
   }
-  if (!open() && !editing) {
-    const m = Math.floor(s.time);
-    s.time += dt * s.speed * 1.5;
-    if (s.time >= 1440) {
-      s.time = 0;
-      nextDay();
-      hud();
-    }
-    if (Math.floor(s.time) !== m) clock();
-  }
   if (ms - lastSaved > 1000) {
     lastSaved = ms;
     persist();
@@ -979,7 +1109,15 @@ function tick(ms: number) {
     .filter((o) => close(o, pos))
     .sort((a, b) => dist(pos.x, pos.z, a) - dist(pos.x, pos.z, b))[0];
   prompt(open() || editing ? "" : sitSpot ? "انهضي" : near?.name || "");
-  cam.update(dt, pos, area, s.inside ? room.walls : [], editing, !!beforeFit);
+  cam.update(
+    dt,
+    sitSpot ?? routine.focus,
+    area,
+    s.inside ? room.walls : [],
+    editing,
+    !!beforeFit,
+    draft?.kind === "wallTone" || draft?.kind === "wallpaper",
+  );
   if (beforeFit && !document.querySelector(".fitting")) {
     Object.assign(cam, beforeFit);
     beforeFit = undefined;
@@ -996,6 +1134,7 @@ function tick(ms: number) {
     outline.rotation.y = (r * Math.PI) / 2;
     outline.scale.set(w / 2 + 0.06, 1, d / 2 + 0.06);
   }
+  routine.markers();
   draw();
   requestAnimationFrame(tick);
 }

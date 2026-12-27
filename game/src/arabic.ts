@@ -7,6 +7,7 @@ const labels: Record<string, string> = {
   Donut: "دونات",
   Pastry: "فطيرة العسل",
   "Carrot cake": "كيكة الجزر",
+  Porridge: "عصيدة الشوفان",
   Milk: "حليب",
   Egg: "بيض",
   Flour: "طحين",
@@ -38,7 +39,7 @@ export const coins = (n: number) => `\u2066${n} Coins\u2069`;
 export const places = {
   boutique: "دار الأزياء",
   decor: "معرض الأثاث",
-  annex: "الجناح الجديد",
+  annex: "غرفة الهوايات",
   orchard: "بستان الزهور",
   craft: "مشغل الهدايا",
   studio: "مرسم الأقمشة",

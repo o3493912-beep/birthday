@@ -1,4 +1,5 @@
 import "./style.css";
+import { tasks } from "./daily";
 import { s, current, level, problem } from "./state";
 import { icon } from "./icons";
 import { num, places } from "./arabic";
@@ -13,8 +14,8 @@ export const circle = (id: string, name: string) =>
 const dock = (id: string, name: string) =>
   `<button data-do="${id}" aria-label="${name}">${icon(id)}<span>${name}</span></button>`;
 $("ui").innerHTML = `
-<button id="player" data-do="profile" class="pill"><div id="portrait">${icon("face")}</div><div><div class="name">سما <small id="level"></small></div><div id="bar"><div id="xp"></div></div></div></button>
-<button class="pill" id="money" data-do="shop">${icon("coin")}<span id="amount"></span></button>
+<button id="player" data-do="profile" class="pill"><div id="portrait">${icon("face")}</div><div><div class="name">سما <small id="level"></small></div><div id="bar"><div id="xp"></div></div><div id="vitals"></div></div></button>
+<button class="pill" id="money" data-do="shop">${icon("coin")}<span id="amount"></span><small id="gems"></small></button>
 <div id="clock" class="pill"></div>
 ${circle("gear", "الإعدادات").replace("<button", '<button id="gear"')}
 <button id="quest" data-do="journal"></button>
@@ -30,6 +31,7 @@ export function hud() {
   $("level").textContent = "مستوى " + num(level());
   $("xp").style.width = (s.xp % 25) * 4 + "%";
   $("amount").textContent = num(s.money) + " Coins";
+  $("gems").textContent = "💎 " + s.crystals;
   const j = current();
   const msg = j
     ? j[1] +
@@ -40,11 +42,7 @@ export function hud() {
           num(j[2]) +
           "</bdi>"
         : "")
-    : !s.daily.shell
-      ? "ابحثي عن صدفة عند البركة"
-      : !s.daily.wash
-        ? "اغسلي الصحون"
-        : "أتممتِ مهام اليوم";
+    : tasks().find((g) => !g.complete)?.title || "أتممتِ مهام اليوم";
   $("quest").innerHTML =
     icon("journal") +
     "<span><strong>" +
@@ -61,6 +59,8 @@ export function hud() {
   }
 }
 export function clock() {
+  $("vitals").innerHTML =
+    `<span aria-label="الطاقة">⚡${Math.ceil(s.energy)}</span><span aria-label="الشبع" style="color:${s.hunger <= 15 ? "#c1323e" : "#357361"}">🍴${Math.ceil(s.hunger)}</span>`;
   const h = Math.floor(s.time / 60);
   $("clock").innerHTML =
     icon(h >= 18 || h < 6 ? "moon" : "sun") +
@@ -88,6 +88,8 @@ export function modal(title: string, art: string, body: string) {
   const el = $("modal");
   if (el.hidden) fx("open");
   el.hidden = false;
+  for (const b of $("dock").querySelectorAll("button"))
+    b.classList.toggle("active", b.dataset.do === art);
   const old = el.firstElementChild;
   const top = old?.getAttribute("aria-label") === title ? old.scrollTop : 0;
   el.innerHTML =
@@ -104,6 +106,7 @@ export function modal(title: string, art: string, body: string) {
 }
 export function closeMenu() {
   if (open()) fx("close");
+  $("dock").querySelector(".active")?.classList.remove("active");
   $("modal").hidden = true;
   $("modal").replaceChildren();
 }

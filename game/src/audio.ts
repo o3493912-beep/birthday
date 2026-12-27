@@ -139,6 +139,18 @@ export function fx(id: string) {
       burst(312, 459, 0.39, 0.042, 0.049);
       dust(id === "fridge" ? 2900 : 1000, 0.6, 0.27, 0.025);
       break;
+    case "hungry":
+      burst(136, 58, 0.63, 0.13);
+      burst(105, 72, 0.45, 0.09, 0.4);
+      break;
+    case "sleep":
+      dust(610, 0.69, 0.055);
+      burst(444, 222, 0.77, 0.03);
+      break;
+    case "eat":
+      dust(1670, 0.15, 0.12);
+      pop(372, 0.14, 0.09, 0.028);
+      break;
     case "sit":
     case "stand":
     case "place":

@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { returning, endpoint } from "./legacy.mjs";
+test.beforeEach(returning);
 import { readdir } from "node:fs/promises";
 
 test.use({
@@ -9,7 +11,9 @@ test.use({
   launchOptions: { args: ["--enable-unsafe-swiftshader"] },
 });
 
-test("Pages loads the production assets under the repository path", async ({ page }) => {
+test("Pages loads the production assets under the repository path", async ({
+  page,
+}) => {
   const base = process.env.GAME_URL || "http://127.0.0.1:5192/birthday/";
   const errors = [];
   const loaded = new Set();
@@ -17,7 +21,8 @@ test("Pages loads the production assets under the repository path", async ({ pag
   page.on("requestfailed", (request) => errors.push(request.url()));
   page.on("response", (response) => {
     const url = response.url();
-    if (!url.startsWith(base) || !response.ok()) errors.push(url);
+    if ((!url.startsWith(base) && url !== endpoint) || !response.ok())
+      errors.push(url);
     loaded.add(url);
   });
   await page.goto(base);
@@ -29,6 +34,8 @@ test("Pages loads the production assets under the repository path", async ({ pag
     await document.fonts.ready;
   });
   const assets = await readdir("dist/assets");
-  await expect.poll(() => assets.filter((name) => !loaded.has(base + "assets/" + name))).toEqual([]);
+  await expect
+    .poll(() => assets.filter((name) => !loaded.has(base + "assets/" + name)))
+    .toEqual([]);
   expect(errors).toEqual([]);
 });

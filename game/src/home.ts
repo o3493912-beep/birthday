@@ -105,11 +105,14 @@ export function home(
   planks = 0,
   place = "home",
   paints: Record<string, number> = {},
+  tone = 0,
 ) {
   const a = area(),
     p = a.root;
   const fabric = [pink, "#6caedd", "#b281df"][style],
-    wall = ["#ffe6ae", "#cbe6d2", "#f9c5bf"][(style + paper) % 3];
+    wall = ["#ffe6ae", "#cbe6d2", "#f9c5bf"][
+      tone ? tone - 1 : (style + paper) % 3
+    ];
   const lawn = group(p);
   box(lawn, "#95c75c", 0, -0.578, 0, 42, 0.06, 42);
   for (let j = 0; j < 92; j++) {
@@ -162,7 +165,7 @@ export function home(
             floor,
             planks === 2
               ? pick(["#fbe4bc", "#ffdfbb", "#fad6aa"])
-              : planks === 1 || style === 1
+              : planks === 1
                 ? pick(["#c38357", "#bd764c", "#be8054"])
                 : pick(["#e6a266", "#ecac72", "#eda667", "#f2b879"]),
             (l + r) / 2,
@@ -441,10 +444,17 @@ export function home(
       rod(g, "#ffbe55", 0, 1.534, 0, 0.205, 0.447, 0.347);
       ring(g, cream, 0, 1.32, 0, 0.346, 0.027);
     } else if (id === "closet") {
-      cabinet(g, 0, 1.246, 0, 1.721, 2.464, 0.884, oak);
+      box(g, wood, 0, 1.246, -0.12, 1.721, 2.464, 0.64, 0.04);
       box(g, pine, 0, 2.501, 0, 1.845, 0.177, 0.971, 0.051);
-      for (const s of [-1, 1])
-        daisy(g, 0.419 * s, 1.906, 0.534, cream, 0.142).rotation.x = 0;
+      for (const d of [-1, 1]) {
+        const door = group(g, d * 0.84, 1.246, 0.43);
+        door.name = "closet" + d;
+        box(door, oak, -d * 0.418, 0, 0, 0.826, 2.39, 0.094, 0.04);
+        box(door, "#df9a61", -d * 0.418, 0, 0.054, 0.69, 2.19, 0.048, 0.04);
+        ball(door, gold, -d * 0.74, 0, 0.119, 0.057);
+        daisy(door, -d * 0.412, 0.66, 0.097, cream, 0.14);
+        bake(door);
+      }
     } else if (id === "table") {
       rod(g, wood, 0, 0.507, 0, 0.15, 0.958, 0.209);
       rod(g, pine, 0, 0.131, 0, 0.478, 0.18, 0.539);
