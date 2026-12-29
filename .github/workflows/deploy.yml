@@ -15,50 +15,47 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v6
-      - id: project
-        name: Locate the game and its authentication suite
+        with:
+          persist-credentials: false
+      - name: Require the complete root project and visits routes
         shell: bash
         run: |
-          # Prefer the upload layout. Older uploads put the protected game
-          # inside game/game alongside an unprotected package in game/.
-          for directory in game game/game .; do
-            if [[ -f "$directory/src/access.ts" || -f "$directory/tests/access.spec.mjs" ]]; then
-              for file in package.json package-lock.json playwright.config.mjs src/main.ts src/access.ts tests/access.spec.mjs tests/legacy.mjs; do
-                if [[ ! -f "$directory/$file" ]]; then
-                  echo "::error::Incomplete project: missing $directory/$file"
-                  exit 1
-                fi
-              done
-              echo "Building $directory and running $directory/tests/access.spec.mjs"
-              echo "directory=$directory" >> "$GITHUB_OUTPUT"
-              exit 0
+          for file in package.json package-lock.json index.html playwright.config.mjs src/main.ts src/access.ts src/sheet-visits.ts src/visits.ts server/pages.mjs server/pages-guard.mjs tests/access.spec.mjs tests/legacy.mjs visits-google/browser.test.mjs visits-google/security.test.mjs; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Missing $file. Preserve the release directory structure. Refusing to publish a legacy game copy."
+              exit 1
             fi
           done
-          echo "::error::Cannot find the game with tests/access.spec.mjs in game/, game/game/ or the repository root."
-          exit 1
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ${{ steps.project.outputs.directory }}/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
-        working-directory: ${{ steps.project.outputs.directory }}
-      - run: npm run build
-        working-directory: ${{ steps.project.outputs.directory }}
+      - name: Test production dashboard protections locally
+        run: npm run test:production
+      - name: Build Pages with the configured visits service
+        env:
+          VITE_VISITS_URL: ${{ vars.VITE_VISITS_URL }}
+        run: npm run build:pages
       - name: Verify the Pages entry point
-        working-directory: ${{ steps.project.outputs.directory }}
         run: grep -q 'src="/birthday/assets/' dist/index.html
       - name: Check authentication before uploading the game
-        working-directory: ${{ steps.project.outputs.directory }}
         run: |
           npm run portable
           npx playwright install --with-deps chromium
           npm test -- --config=./playwright.config.mjs --workers=1 'access\.spec\.mjs$'
+      - name: Verify Pages reporting and privacy with intercepted requests
+        env:
+          VITE_VISITS_URL: ${{ vars.VITE_VISITS_URL }}
+        run: npm run test:pages-monitor
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: ${{ steps.project.outputs.directory }}/dist
+          path: dist
 
   deploy:
     needs: build
