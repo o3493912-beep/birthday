@@ -5,6 +5,7 @@ type Visit = {
   started: string;
   ended: string | null;
   seen: string;
+  activity?: string;
   reason: string | null;
   type: string;
   model: string;
@@ -64,6 +65,15 @@ export function showVisits() {
   const panel = document.getElementById("visit-panel")!,
     list = document.getElementById("visits")!;
   const reader = sheets && window.self === window.top ? sheetReader() : null;
+  if (reader) {
+    const name = form.querySelector<HTMLInputElement>("[name=name]")!;
+    name.value = name.defaultValue = "owner";
+    name.parentElement!.style.display = "none";
+    btn.insertAdjacentHTML(
+      "beforebegin",
+      '<label><input type="checkbox" name="trust" style="width:auto;display:inline"> تذكّرني على جهازي الخاص لمدة 30 يومًا</label>',
+    );
+  }
   if (!ready && !reader) {
     form.hidden = true;
     note.textContent =
@@ -91,7 +101,7 @@ export function showVisits() {
       const row = document.createElement("article");
       const start = new Date(v.started);
       const end =
-        v.ended || v.status === "uncertain"
+        v.ended || v.status === "uncertain" || v.status === "background"
           ? new Date(v.ended || v.seen)
           : null;
       const device = [
@@ -109,7 +119,10 @@ export function showVisits() {
       const title = document.createElement("h3");
       title.textContent = day.format(start);
       const status = document.createElement("span");
-      status.textContent = states[v.status];
+      status.textContent =
+        v.reason === "timeout"
+          ? "انتهت الجلسة · وقت الانتهاء تقديري"
+          : states[v.status];
       if (v.status === "online") status.className = "active";
       title.append(status);
       const seen = new Date(v.seen);
@@ -126,12 +139,32 @@ export function showVisits() {
       }
       times.append(
         field("الدخول", time.format(start)),
-        field("آخر اتصال", time.format(seen) +
-          (day.format(start) === day.format(seen) ? "" : " · " + day.format(seen))),
+        field(
+          "آخر اتصال",
+          time.format(seen) +
+            (day.format(start) === day.format(seen)
+              ? ""
+              : " · " + day.format(seen)),
+        ),
         field("المدة", duration((end?.getTime() ?? now) - start.getTime())),
       );
-      row.append(title, times, field("الجهاز", device || "غير معروف"),
-        field("المتصفح", v.browser || "غير معروف"));
+      row.append(
+        title,
+        times,
+        field("الجهاز", device || "غير معروف"),
+        field("المتصفح", v.browser || "غير معروف"),
+      );
+      if (v.activity) {
+        const last = new Date(v.activity);
+        const hint = document.createElement("small");
+        hint.textContent =
+          "آخر نشاط " +
+          time.format(last) +
+          (day.format(start) === day.format(last)
+            ? ""
+            : " · " + day.format(last));
+        row.append(hint);
+      }
       return row;
     });
     list.replaceChildren(...rows);
@@ -140,7 +173,8 @@ export function showVisits() {
     document.getElementById("updated")!.textContent =
       "آخر تحديث " + time.format(now);
   }
-  let token = "",
+  let trusted = false,
+    token = "",
     expiry = 0,
     busy = false,
     version = 0;
@@ -164,6 +198,7 @@ export function showVisits() {
     return res.json();
   }
   function lock(message = "") {
+    trusted = false;
     reader?.clear();
     clearTimeout(expiry);
     token = "";
@@ -190,8 +225,9 @@ export function showVisits() {
         : "";
     } catch (e) {
       if (current !== version) return;
-      if (e === 401 || e === 403) lock("انتهت الجلسة. سجّل الدخول من جديد.");
-      else note.textContent = "تعذّر تحديث السجلّ. سنحاول مجددًا.";
+      if (e === 401 || e === 403) {
+        lock("انتهت الجلسة. سجّل الدخول من جديد.");
+      } else note.textContent = "تعذّر تحديث السجلّ. سنحاول مجددًا.";
     } finally {
       busy = false;
     }
@@ -209,14 +245,18 @@ export function showVisits() {
       if (current !== version) return;
       if (!/^[0-9a-f]{64}$/.test(result.token)) throw Error();
       token = result.token;
-      expiry = window.setTimeout(
-        () => lock("انتهت الجلسة. سجّل الدخول من جديد."),
-        900000,
-      );
+      trusted = !!reader && result.trusted === true;
+      if (!trusted)
+        expiry = window.setTimeout(
+          () => lock("انتهت الجلسة. سجّل الدخول من جديد."),
+          900000,
+        );
       form.hidden = true;
       panel.hidden = false;
       note.textContent = "";
       await refresh();
+      if (current === version && data.trust && !trusted)
+        note.textContent = "تعذّر تذكّر هذا المتصفح. الجلسة مؤقتة.";
     } catch (error) {
       if (current === version)
         lock(
@@ -230,21 +270,46 @@ export function showVisits() {
   };
   document.getElementById("leave")!.onclick = async () => {
     const old = token;
+    const forget = trusted && reader ? reader.forget() : undefined;
     lock();
     const current = version;
     try {
-      await request("logout", {}, old);
+      await Promise.all([forget, request("logout", {}, old)]);
     } catch {
       if (current === version)
-        note.textContent = "تمّ القفل محليًا وتعذّر تأكيد الخروج من الخادم.";
+        note.textContent =
+          "تعذّر تأكيد الخروج الكامل. تحقّق من الاتصال وأعد المحاولة.";
     }
   };
   window.addEventListener("pagehide", () => {
     const old = token;
+    const keep = trusted;
     lock();
-    if (reader && old) void reader.request("logout", {}, old).catch(() => {
-      console.warn("تعذّر تأكيد إغلاق جلسة السجلّ.");
-    });
+    if (reader && old && !keep)
+      void reader.request("logout", {}, old).catch(() => {
+        console.warn("تعذّر تأكيد إغلاق جلسة السجلّ.");
+      });
+  });
+  async function resume() {
+    if (!reader || token || btn.disabled) return;
+    const current = version;
+    form.hidden = true;
+    try {
+      const saved = await reader.restore();
+      if (!saved || version !== current) return;
+      trusted = true;
+      token = saved.token;
+      panel.hidden = false;
+      await refresh();
+    } catch {
+      note.textContent = "تعذّر استعادة الجلسة على هذا الجهاز.";
+    } finally {
+      if (!token) form.hidden = false;
+    }
+  }
+  void resume();
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) void resume();
   });
   window.setInterval(refresh, 10000);
   document.addEventListener("visibilitychange", refresh);

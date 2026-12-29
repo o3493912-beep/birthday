@@ -57,9 +57,9 @@ function startGame() {
     field.value = "";
     form.remove();
     note.textContent = "نجهّز عالم سما…";
+    if (sheets) void recordVisit(pass).catch(() => console.warn("تعذّر بدء سجل الزيارات."));
     try {
       await import("./game");
-      if (sheets) void recordVisit(pass).catch(() => console.warn("تعذّر بدء سجل الزيارات."));
     } catch (error) {
       console.error(error);
       note.textContent = "تعذّر تشغيل اللعبة. أعيدي تحميل الصفحة.";

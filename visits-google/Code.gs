@@ -79,15 +79,16 @@ function login_(p, config, props, now) {
   const token = digest_(
     Utilities.getUuid() + Utilities.getUuid() + config.sessionKey + now,
   );
+  const expires = now + (p.trust === true ? 30 * 86400000 : 900000);
   props.setProperties({
     VISITS_LAST_STEP: String(matched),
     VISITS_SESSION: JSON.stringify({
       hash: digest_(token),
-      expires: now + 900000,
+      expires,
       version: digest_(config.verifier),
     }),
   });
-  return { status: 200, token, wrapped: config.wrapped };
+  return { status: 200, token, expires, wrapped: config.wrapped };
 }
 
 function sheet_(props) {
