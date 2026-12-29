@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>عالمي الصغير · الإدارة</title>
+    <link rel="stylesheet" href="/admin.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <template id="logo"
+      ><svg
+        width="56"
+        height="56"
+        viewBox="0 0 60 60"
+        fill="none"
+        aria-hidden="true"
+      >
+        <rect x="2" y="2" width="56" height="56" rx="21" fill="#ffe3ac" />
+        <path d="M14 30V48H46V30L30 16Z" fill="white" />
+        <path
+          d="M10 32L30 15L50 32"
+          stroke="#cd6948"
+          stroke-width="6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path d="M24 48V39A6 6 0 0 1 36 39V48" fill="#277464" />
+        <path
+          d="M30 15Q18 17 19 7Q30 5 30 15M31 15Q40 16 40 7Q31 7 31 15"
+          fill="#419772"
+        /></svg
+    ></template>
+    <main id="gate">
+      <form id="login" class="panel">
+        <div class="logo"></div>
+        <h1>عالمي الصغير</h1>
+        <p>دخول فريق الإدارة</p>
+        <label
+          >اسم المسؤول<input
+            name="name"
+            dir="ltr"
+            required
+            autocomplete="username"
+            maxlength="32"
+        /></label>
+        <label
+          >كلمة المرور<input
+            name="password"
+            dir="ltr"
+            required
+            type="password"
+            autocomplete="current-password"
+        /></label>
+        <label
+          >رمز تطبيق المصادقة<input
+            name="code"
+            dir="ltr"
+            required
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            autocomplete="one-time-code"
+        /></label>
+        <button>دخول آمن</button>
+        <p role="alert" id="error"></p>
+      </form>
+    </main>
+    <div id="console" hidden>
+      <aside>
+        <div class="brand">
+          <div class="logo"></div>
+          <div>عالمي الصغير<small>لوحة الإدارة</small></div>
+        </div>
+        <nav></nav>
+        <button id="logout">تسجيل الخروج</button>
+      </aside>
+      <main id="desk">
+        <header>
+          <div>
+            <small id="who"></small>
+            <h1 id="heading"></h1>
+          </div>
+          <small id="health" role="status"></small>
+        </header>
+        <div id="warning" role="alert"></div>
+        <div id="filters">
+          <input
+            id="search"
+            placeholder="بحث بالاسم أو المعرّف أو الجهاز"
+            aria-label="بحث"
+          />
+          <select id="status" aria-label="الحالة">
+            <option value="">كل الحالات</option>
+            <option value="online">نشط الآن</option>
+            <option value="idle">خامل</option>
+            <option value="background">في الخلفية</option>
+            <option value="uncertain">اتصال غير مؤكد</option>
+            <option value="offline">غير متصل</option>
+            <option value="multi">جلسات متزامنة</option>
+            <option value="unknown">غير موثوق بعد</option>
+          </select>
+          <select id="days" aria-label="الفترة">
+            <option value="1">آخر 24 ساعة</option>
+            <option value="7" selected>آخر 7 أيام</option>
+            <option value="30">آخر 30 يومًا</option>
+          </select>
+          <select id="category" aria-label="نوع السجل">
+            <option value="">كل الأنشطة</option>
+            <option value="purchases">المشتريات</option>
+            <option value="sell">البيع</option>
+            <option value="customer">الضيوف</option>
+            <option value="serve">تقديم الطلبات</option>
+            <option value="cook">الطهي</option>
+            <option value="harvest">الحصاد</option>
+            <option value="daily">المكافآت اليومية</option>
+            <option value="admin">هدايا الإدارة</option>
+          </select>
+          <input
+            id="kind"
+            placeholder="تصفية بنوع النشاط"
+            aria-label="نوع النشاط"
+          />
+          <button class="light" id="clear">كل المتصفحات</button>
+        </div>
+        <section id="content"></section>
+        <form class="panel" id="tools" hidden>
+          <h2>إجراء إداري</h2>
+          <label
+            >الإجراء<select name="operation">
+              <option value="money">تعديل Coins</option>
+              <option value="crystals">تعديل البلورات</option>
+              <option value="gift">إرسال هدية</option>
+              <option value="rename">تسمية المتصفّح</option>
+              <option value="trust">تغيير الثقة</option>
+              <option value="pause">إدارة مشاركة النشاط</option>
+            </select></label
+          >
+          <label id="qty"
+            >الكمية (سالبة للخصم)<input
+              name="amount"
+              type="number"
+              dir="ltr"
+              min="-1000000"
+              max="1000000"
+              step="1"
+              required
+          /></label>
+          <label id="gift" hidden>الهدية<select name="gift"></select></label>
+          <label id="rename" hidden
+            >الاسم<input name="nickname" maxlength="60"
+          /></label>
+          <label id="switch" hidden>الحالة<select name="flag"></select></label>
+          <label
+            >سبب الإجراء<input name="note" required maxlength="180"
+          /></label>
+          <button>مراجعة وتأكيد</button>
+          <p id="result" role="status"></p>
+        </form>
+        <div id="history"></div>
+        <footer>
+          البيانات كما أبلغت بها المتصفحات المشاركة · التوقيت المحلي · مدة
+          النشاط محسوبة حتى آخر اتصال
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
