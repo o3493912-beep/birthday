@@ -5,6 +5,7 @@ type Visit = {
   started: string;
   ended: string | null;
   seen: string;
+  activity?: string;
   reason: string | null;
   type: string;
   model: string;
@@ -91,7 +92,7 @@ export function showVisits() {
       const row = document.createElement("article");
       const start = new Date(v.started);
       const end =
-        v.ended || v.status === "uncertain"
+        v.ended || v.status === "uncertain" || v.status === "background"
           ? new Date(v.ended || v.seen)
           : null;
       const device = [
@@ -109,7 +110,9 @@ export function showVisits() {
       const title = document.createElement("h3");
       title.textContent = day.format(start);
       const status = document.createElement("span");
-      status.textContent = states[v.status];
+      status.textContent = v.reason === "timeout"
+        ? "انتهت الجلسة · وقت الانتهاء تقديري"
+        : states[v.status];
       if (v.status === "online") status.className = "active";
       title.append(status);
       const seen = new Date(v.seen);
@@ -132,6 +135,13 @@ export function showVisits() {
       );
       row.append(title, times, field("الجهاز", device || "غير معروف"),
         field("المتصفح", v.browser || "غير معروف"));
+      if (v.activity) {
+        const last = new Date(v.activity);
+        const hint = document.createElement("small");
+        hint.textContent = "آخر نشاط " + time.format(last) +
+          (day.format(start) === day.format(last) ? "" : " · " + day.format(last));
+        row.append(hint);
+      }
       return row;
     });
     list.replaceChildren(...rows);

@@ -26,6 +26,17 @@ export const rows = [
 ];
 export async function mockRows(page, data = rows, status = 200) {
   await page.route("https://script.google.com/**", (route) => {
+    // Keep authenticated gameplay tests isolated from the production sheet.
+    const req = route.request();
+    if (
+      req.url() !== endpoint &&
+      req.method() === "POST" &&
+      JSON.parse(req.postData()).action === "write"
+    )
+      return route.fulfill({
+        json: { status: 200 },
+        headers: { "access-control-allow-origin": "*" },
+      });
     if (
       route.request().url() !== endpoint ||
       route.request().method() !== "GET"

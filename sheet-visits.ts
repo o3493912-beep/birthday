@@ -36,48 +36,84 @@ async function derive(password: string, role: "writer" | "reader") {
 }
 async function post(body: object, keepalive = false) {
   if (!sheets || !endpoint) throw Error();
-  const r = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(body),
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-    cache: "no-store",
-    signal: AbortSignal.timeout(18000),
-    keepalive,
-  });
-  if (!r.ok) throw r.status;
-  const value = await r.json();
-  if (value?.status !== 200) throw value?.status || 503;
-  return value;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 18000);
+  try {
+    const r = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(body),
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      cache: "no-store",
+      signal: controller.signal,
+      keepalive,
+    });
+    if (!r.ok) throw r.status;
+    const value = await r.json();
+    if (value?.status !== 200) throw value?.status || 503;
+    return value;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 const preference = "mlw-visits-v1";
 function allowed() {
-  return (
-    (localStorage.getItem(preference) ??
-      localStorage.getItem("mlw-monitor-v1")) === "yes"
-  );
+  try {
+    // Consent for the game audience is handled outside the site. Respect
+    // explicit revocations, including the older browser preference.
+    const choice = localStorage.getItem(preference);
+    return choice === null
+      ? localStorage.getItem("mlw-monitor-v1") !== "no"
+      : choice === "yes";
+  } catch {
+    return false;
+  }
 }
 export function sharing() {
   document.title = "مشاركة الزيارات · عالمي الصغير";
   document.body.innerHTML =
-    '<main id="mlw-me"><section><form class="glass"><h2>مشاركة الزيارات</h2><p>يمكن لصاحب اللعبة رؤية وقت دخولك وآخر اتصال ومدة الجلسة ومعلومات الجهاز والمتصفح. يُحفظ السجل مشفّرًا في Google Sheets.</p><label><input style="display:inline;width:auto" type="checkbox"> أوافق على مشاركة زياراتي</label><button>حفظ وفتح اللعبة</button></form></section></main>';
-  const box = document.querySelector("input")!;
+    '<main id="mlw-me"><section><form class="glass"><h2>مشاركة الزيارات</h2><p>يمكن لصاحب اللعبة رؤية وقت دخولك وآخر نشاط وآخر اتصال ومدة الجلسة ومعلومات الجهاز والمتصفح. يُحفظ السجل مشفّرًا في Google Sheets.</p><label><input style="display:inline;width:auto" type="checkbox"> أوافق على مشاركة زياراتي</label><button>حفظ وفتح اللعبة</button></form></section></main>';
+  const form = document.querySelector("form")!;
+  const note = document.createElement("p");
+  note.setAttribute("role", "status");
+  form.append(note);
+  if (!sheets)
+    note.textContent =
+      "خدمة الزيارات غير متاحة في هذه النسخة. يمكنك حفظ اختيارك على هذا الجهاز.";
+  const box = form.querySelector("input")!;
   box.checked = allowed();
-  document.querySelector("form")!.onsubmit = (e) => {
+  form.onsubmit = (e) => {
     e.preventDefault();
-    localStorage.setItem(preference, box.checked ? "yes" : "no");
-    location.replace(location.pathname);
+    try {
+      localStorage.setItem(preference, box.checked ? "yes" : "no");
+    } catch {
+      note.textContent =
+        "تعذّر حفظ اختيارك. تأكّد من السماح بتخزين بيانات الموقع.";
+      return;
+    }
+    const home = new URL(location.href);
+    home.searchParams.delete("sharing");
+    location.replace(home.href);
   };
 }
 
+let startedRecording = false;
 export async function recordVisit(password: string) {
-  if (!sheets || !allowed() || window.top !== window.self) return;
+  if (!sheets || startedRecording || !allowed() || window.top !== window.self)
+    return;
+  startedRecording = true;
+  const started = Date.now();
+  let closed = false;
+  window.addEventListener("storage", (e) => {
+    if (e.key === preference && e.newValue === "no") closed = true;
+  });
   const [bits, info] = await Promise.all([
     derive(password, "writer"),
     device(),
   ]);
   password = "";
+  if (closed || !allowed()) return;
   const aes = await crypto.subtle.importKey(
     "raw",
     bits.slice(0, 32),
@@ -93,20 +129,18 @@ export async function recordVisit(password: string) {
     ["sign"],
   );
   const id = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
-  const started = Date.now();
-  let seq = 0;
-  async function send(end = false) {
-    if (!allowed()) return;
-    const at = Date.now(),
-      n = ++seq;
+  let seq = 0,
+    activity = started;
+  async function send(n: number, at: number, hidden: boolean, end: boolean) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = enc.encode(
       JSON.stringify({
         ...info,
         started,
+        activity: Math.min(activity, at),
         seen: at,
         end,
-        hidden: document.hidden,
+        hidden,
       }),
     );
     const encrypted = await crypto.subtle.encrypt(
@@ -122,23 +156,92 @@ export async function recordVisit(password: string) {
         enc.encode([id, n, at, c].join(".")),
       ),
     );
-    if (allowed())
-      await post(
-        { action: "write", id, seq: n, at, c, mac },
-        end || document.hidden,
-      );
+    if (n === seq && allowed())
+      await post({ action: "write", id, seq: n, at, c, mac }, end || hidden);
   }
-  const beat = (end = false) =>
-    void send(end).catch(() => console.warn("تعذّر تحديث سجل الزيارات."));
-  beat();
-  setInterval(() => {
-    if (!document.hidden) beat();
-  }, 60000);
+  // A tab keeps one id across retries, backgrounding and back/forward cache.
+  // The script accepts only increasing sequence numbers for that id.
+  let timer = 0,
+    failures = 0,
+    suspended = false;
+  let previousHidden: boolean | undefined;
+  const heartbeat = 45000;
+  function pause() {
+    clearTimeout(timer);
+    previousHidden = undefined;
+  }
+  function beat(end = false, force = false) {
+    if (closed) return;
+    const hidden = suspended || document.hidden;
+    if (end) closed = true;
+    if (!allowed()) {
+      // Never include a disabled interval in an old tab's duration.
+      // Saving a new opt-in opens a fresh authenticated game.
+      closed = true;
+      ++seq;
+      pause();
+      return;
+    }
+    if (!navigator.onLine) {
+      pause();
+      return;
+    }
+    if (!end && !force && hidden === previousHidden) return;
+    clearTimeout(timer);
+    previousHidden = hidden;
+    const n = ++seq;
+    const at = Math.max(started, Date.now());
+    void send(n, at, hidden, end).then(
+      () => {
+        if (n !== seq) return;
+        failures = 0;
+        schedule(Math.max(1000, heartbeat - (Date.now() - at)));
+      },
+      () => {
+        if (n !== seq) return;
+        if (!failures) console.warn("تعذّر تحديث سجل الزيارات.");
+        schedule([5000, 15000, heartbeat][Math.min(2, failures++)]);
+      },
+    );
+  }
+  function schedule(delay: number) {
+    if (
+      !closed &&
+      !suspended &&
+      !document.hidden &&
+      navigator.onLine &&
+      allowed()
+    )
+      timer = window.setTimeout(() => beat(false, true), delay);
+  }
+  // Only retain a time, never input values or coordinates.
+  function active(event: Event) {
+    if (event.isTrusted && !closed && !suspended && !document.hidden)
+      activity = Math.max(started, Date.now());
+  }
+  window.addEventListener("pointerdown", active, true);
+  window.addEventListener("keydown", active, true);
+  window.addEventListener("offline", pause);
+  window.addEventListener("online", () => beat());
   document.addEventListener("visibilitychange", () => beat());
-  window.addEventListener("pagehide", (e) => beat(!e.persisted));
-  window.addEventListener("pageshow", (e) => {
-    if (e.persisted) beat();
+  window.addEventListener("pagehide", (e) => {
+    suspended = true;
+    beat(!e.persisted);
   });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      suspended = false;
+      beat();
+    }
+  });
+  window.addEventListener("storage", (e) => {
+    if (closed) {
+      ++seq;
+      pause();
+    } else if (!e.key || e.key === preference || e.key === "mlw-monitor-v1")
+      beat();
+  });
+  beat();
 }
 
 export function sheetReader() {
@@ -219,6 +322,10 @@ export function sheetReader() {
             !Number.isSafeInteger(v.started) ||
             !Number.isSafeInteger(v.seen) ||
             v.seen < v.started ||
+            (v.activity !== undefined &&
+              (!Number.isSafeInteger(v.activity) ||
+                v.activity < v.started ||
+                v.activity > v.seen)) ||
             typeof v.end !== "boolean" ||
             typeof v.hidden !== "boolean" ||
             ![v.model, v.os, v.browser, v.type].every(
@@ -235,6 +342,10 @@ export function sheetReader() {
             browser: v.browser,
             started: new Date(v.started).toISOString(),
             seen,
+            activity:
+              v.activity === undefined
+                ? undefined
+                : new Date(v.activity).toISOString(),
             ended: v.end || stale ? seen : null,
             reason: stale && !v.end ? "timeout" : null,
             status:
@@ -244,7 +355,9 @@ export function sheetReader() {
                   ? "background"
                   : now - v.seen > 90000
                     ? "uncertain"
-                    : "online",
+                    : v.activity !== undefined && now - v.activity > 120000
+                      ? "idle"
+                      : "online",
           };
         }),
       );

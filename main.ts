@@ -4,9 +4,10 @@ import { remember, remembered, verifiedPassword } from "./access";
 import { showVisits } from "./visits";
 import { sheets, sharing, recordVisit } from "./sheet-visits";
 
-if (new URLSearchParams(location.search).has("me")) {
+const params = new URLSearchParams(location.search);
+if (params.has("me")) {
   showVisits();
-} else if (sheets && new URLSearchParams(location.search).has("sharing")) {
+} else if (params.has("sharing")) {
   sharing();
 } else {
   startGame();
@@ -56,9 +57,9 @@ function startGame() {
     field.value = "";
     form.remove();
     note.textContent = "نجهّز عالم سما…";
+    if (sheets) void recordVisit(pass).catch(() => console.warn("تعذّر بدء سجل الزيارات."));
     try {
       await import("./game");
-      if (sheets) void recordVisit(pass).catch(() => console.warn("تعذّر بدء سجل الزيارات."));
     } catch (error) {
       console.error(error);
       note.textContent = "تعذّر تشغيل اللعبة. أعيدي تحميل الصفحة.";

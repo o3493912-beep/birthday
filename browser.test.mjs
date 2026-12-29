@@ -1,300 +1,365 @@
-import { test } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { TOTP, Secret } from "otpauth";
-import { chromium, expect } from "@playwright/test";
-import { startPair } from "./pair.mjs";
-import { returning } from "../tests/legacy.mjs";
-delete process.env.DATABASE_URL;
-const origin = "http://127.0.0.1:5274",
-  game = "http://127.0.0.1:5271";
-process.env.NODE_ENV = "test";
-process.env.ADMIN_ORIGIN = origin;
-process.env.GAME_ORIGINS = game;
-process.env.VITE_MONITOR_URL = origin;
-await mkdir("test-results-console", { recursive: true });
-const dir = (process.env.MLW_DATA = await mkdtemp(
-  resolve("test-results-console", "browser-"),
-));
-const { database } = await import("./db.mjs");
-const { credentials } = await import("./setup.mjs");
-test(
-  "touch game → live admin → currency and gift → reload and concurrent tabs",
-  { timeout: 110000 },
-  async (t) => {
-    const password = randomBytes(24).toString("hex"),
-      otp = new TOTP({ secret: new Secret({ size: 20 }) });
-    await writeFile(
-      resolve(dir, "owner.json"),
-      JSON.stringify(
-        credentials("owner", "owner", password, otp.secret.base32),
-      ),
-    );
-    const db = await database();
-    const pair = await startPair({
-      adminPort: 5274,
-      gamePort: 5271,
-      connect: async () => db,
-    });
-    t.after(pair.stop);
-    const browser = await chromium.launch({
-      channel: process.env.CI ? undefined : "msedge",
-      args: ["--enable-unsafe-swiftshader"],
-    });
-    t.after(() => browser.close());
-    const errors = [];
-    const admin = await browser.newPage({
-      viewport: { width: 412, height: 915 },
-      isMobile: true,
-      hasTouch: true,
-    });
-    admin.setDefaultTimeout(8000);
-    admin.on("pageerror", (e) => errors.push(e.message));
-    await admin.goto(origin);
-    const shot = async (name) =>
-      admin.screenshot({
-        path: resolve("test-results-console", name + ".png"),
-      });
-    await shot("login");
-    await admin.fill("[name=name]", "owner");
-    await admin.fill("[name=password]", password);
-    await admin.fill("[name=code]", otp.generate());
-    await admin.tap("#login button");
-    await admin.locator("#console").waitFor();
-    await expect(admin.locator("#content")).toContainText("لا توجد");
-    const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true,
-    });
-    const page = await context.newPage();
-    const tap = (k) =>
-      page
-        .locator('[data-do="' + k + '"]:visible')
-        .first()
-        .tap({ timeout: 8000 });
-    await returning({ page });
-    page.on("pageerror", (e) => errors.push(e.message));
-    const bodies = [];
-    page.on("request", (r) => {
-      if (r.url() === origin + "/track" && r.method() === "POST")
-        bodies.push(r.postData());
-    });
-    await page.goto(game + "/birthday/");
-    await page.waitForSelector("#player");
-    await expect.poll(() => bodies.length).toBeGreaterThan(0);
-    await expect(page.locator('[data-do^="privacy"]')).toHaveCount(0);
-    await tap("gear");
-    await expect(page.locator('[data-do="lock"]')).toBeVisible();
-    await expect(page.locator('[data-do^="privacy"]')).toHaveCount(0);
-    await tap("close");
-    await tap("shop");
-    await tap("buy:Milk");
-    await tap("close");
-    const state = () =>
-      page.evaluate(() =>
-        JSON.parse(localStorage.getItem("my-little-world:1")),
-      );
-    assert.equal((await state()).money, 22);
-    await expect(admin.locator("#content")).toContainText("شراء", {
-      timeout: 13000,
-    });
-    assert.ok(
-      bodies.every(
-        (b) =>
-          !b.includes("sk_pw") &&
-          !b.includes('"pw"') &&
-          !b.includes("password"),
-      ),
-    );
-    await shot("overview");
-    // A saved player password and the old site's role flag cannot grant admin access.
-    const readerOTP = new TOTP({ secret: new Secret({ size: 20 }) });
-    await writeFile(
-      resolve(dir, "reader.json"),
-      JSON.stringify(
-        credentials("reader", "viewer", password, readerOTP.secret.base32),
-      ),
-    );
-    const visits = await context.newPage();
-    visits.on("pageerror", (e) => errors.push(e.message));
-    const unexpected = [];
-    visits.on("request", (r) => {
-      if (r.url().includes("script.google.com") || r.url().endsWith("/track"))
-        unexpected.push(r.method());
-    });
-    await visits.addInitScript(() => localStorage.setItem("role2", "m"));
-    const before = await state();
-    await visits.goto(game + "/birthday/?me");
-    await expect(visits.locator("#visit-login")).toBeVisible();
-    await expect(visits.locator("#player, #lock, #visits article")).toHaveCount(
-      0,
-    );
-    await visits.screenshot({
-      path: resolve("test-results-console", "me-login.png"),
-    });
-    const loginMini = async (pass) => {
-      await visits.fill("[name=name]", "reader");
-      await visits.fill("[name=password]", pass);
-      await visits.fill("[name=code]", readerOTP.generate());
-      await visits.tap("#visit-login button");
-    };
-    await loginMini("invalid");
-    await expect(visits.locator("[role=status]")).toContainText(
-      "بيانات الدخول",
-    );
-    await loginMini(password);
-    await expect(visits.locator("#visits article")).toHaveCount(1);
-    const entry = visits.locator("#visits article");
-    await expect(entry.locator("small")).toHaveText([
-      "الدخول", "آخر اتصال", "المدة", "الجهاز", "المتصفح",
-    ]);
-    await expect(entry.locator("bdi")).toHaveText([
-      /\d+:\d+:\d+/, /\d+:\d+:\d+/, /\d+:\d+:\d+/, /\S+/, /\S+/,
-    ]);
-    const updated = await visits.locator("#updated").textContent();
-    await expect(visits.locator("#updated")).not.toHaveText(updated, { timeout: 16000 });
-    await visits.screenshot({
-      path: resolve("test-results-console", "me-visits.png"),
-    });
-    assert.equal(
-      await visits.evaluate(() => document.documentElement.scrollWidth),
-      390,
-    );
-    assert.equal((await state()).money, before.money);
-    assert.deepEqual((await state()).bag, before.bag);
-    assert.deepEqual(unexpected, []);
-    const logout = visits.waitForResponse(
-      (r) =>
-        r.url() === origin + "/me/logout" && r.request().method() === "POST",
-    );
-    await visits.tap("#leave");
-    assert.equal((await logout).status(), 200);
-    await expect(visits.locator("#visit-login")).toBeVisible();
-    await expect(visits.locator("#visits article")).toHaveCount(0);
-    await visits.close();
-    await admin.tap("[data-view=players]");
-    await admin.locator("#content [data-id]").first().tap();
-    await expect(admin.locator("#heading")).toHaveText("ملف المتصفّح");
-    await shot("profile");
-    await admin.tap("nav [data-view=events]");
-    await admin.selectOption("#category", "purchases");
-    await expect(admin.locator("#content")).toContainText("شراء");
-    await expect(admin.locator("#content")).toContainText("حليب");
-    await page.context().setOffline(true);
-    await tap("shop");
-    await tap("buy:Egg");
-    await tap("close");
-    assert.equal((await state()).money, 20);
-    await page.waitForTimeout(2200);
-    assert.equal(
-      (
-        await db.query(
-          "select count(*)::int n from mlw.events where kind='buy:Egg'",
-        )
-      ).rows[0].n,
-      0,
-    );
-    await page.context().setOffline(false);
-    await expect
-      .poll(
-        async () =>
-          (
-            await db.query(
-              "select count(*)::int n from mlw.events where kind='buy:Egg'",
-            )
-          ).rows[0].n,
-        { timeout: 9000 },
-      )
-      .toBe(1);
-    await admin.tap("nav [data-view=tools]");
-    await admin.locator("#tools").waitFor();
-    admin.on("dialog", (d) => d.accept());
-    const submit = async (op, amount) => {
-      await admin.selectOption("[name=operation]", op);
-      await admin.fill("[name=amount]", String(amount));
-      await admin.fill("[name=note]", "مكافأة");
-      await admin.tap("#tools button");
-      await expect(admin.locator("#tools input[name=note]")).toHaveValue("");
-    };
-    await submit("money", 9);
-    await submit("crystals", 4);
-    await submit("gift", 2);
-    await shot("tools");
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect
-      .poll(async () => (await state()).money, { timeout: 11000 })
-      .toBe(29);
-    await expect
-      .poll(async () => (await state()).bag.Strawberry, { timeout: 11000 })
-      .toBe(2);
-    await expect
-      .poll(async () => (await state()).crystals, { timeout: 11000 })
-      .toBe(4);
-    await page.reload();
-    await page.waitForSelector("#player");
-    await tap("bag");
-    await tap("close");
-    await page.waitForTimeout(2800);
-    assert.equal((await state()).money, 29);
-    assert.equal((await state()).bag.Strawberry, 2);
-    assert.equal(
-      (await db.query("select count(*)::int n from mlw.sessions")).rows[0].n,
-      1,
-    );
-    const second = await context.newPage();
-    await returning({ page: second });
-    await second.goto(game + "/birthday/");
-    await second.waitForSelector("#player");
-    await admin.tap("[data-view=overview]");
-    await expect(admin.locator("#content")).toContainText("متزامنة 2", {
-      timeout: 14000,
-    });
-    for (const view of ["sessions", "events", "stats", "audit"]) {
-      await admin.tap("nav [data-view=" + view + "]");
-      await admin.waitForSelector("#content .panel");
-      await shot(view);
-      assert.equal(
-        await admin.evaluate(() => document.documentElement.scrollWidth),
-        412,
-      );
+import { chromium, webkit, devices, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { extname } from "node:path";
+import { fixture } from "./fixture.mjs";
+import { endpoint, example, rows } from "../tests/legacy.mjs";
+
+async function runBrowser(t, options = {}, engine = chromium) {
+  const f = await fixture();
+  assert.equal(f.get().status, 405);
+  assert.equal(f.post({ action: "visits", token: "0".repeat(64) }).status, 401);
+  const game = "https://o3493912-beep.github.io/birthday/";
+  const browser = await engine.launch({
+    channel: process.env.CI || engine === webkit ? undefined : "msedge",
+    args: engine === webkit ? [] : ["--enable-unsafe-swiftshader"],
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    ...options,
+  });
+  const sent = [],
+    errors = [];
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  context.on("page", (page) =>
+    page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  const network = { fail: 0, offset: 0, deny: false };
+  await context.route("**/*", async (route) => {
+    const req = route.request(),
+      url = req.url();
+    if (url === endpoint && req.method() === "GET")
+      return route.fulfill({ json: network.deny ? [] : rows, headers });
+    if (url === process.env.VITE_VISITS_URL && req.method() === "POST") {
+      const packet = JSON.parse(req.postData());
+      sent.push(packet);
+      if (packet.action === "write" && network.fail > 0) {
+        network.fail--;
+        return route.fulfill({ json: { status: 503 }, headers });
+      }
+      const response = f.post(packet);
+      if (packet.action === "write" && network.dropReply) {
+        network.dropReply = false;
+        return route.abort("connectionreset");
+      }
+      if (response.now && network.offset)
+        response.now = new Date(Date.now() + network.offset).toISOString();
+      return route.fulfill({ json: response, headers });
     }
-    await admin.setViewportSize({ width: 1300, height: 840 });
-    await admin.tap("[data-view=overview]");
-    await admin.waitForSelector("#content .panel");
-    await shot("desktop");
-    await admin.tap("#logout");
-    await admin.waitForSelector("#gate");
-    // Previous explicit refusals survive the removal of the consent dialog.
-    const declined = await browser.newContext({ hasTouch: true });
-    const guest = await declined.newPage();
-    await returning({ page: guest });
-    await guest.addInitScript(() =>
-      localStorage.setItem("mlw-monitor-v1", "no"),
+    if (url.startsWith(game)) {
+      const file = url.slice(game.length).split("?")[0] || "index.html";
+      if (file === "index.html" || /^assets\/[\w.-]+$/.test(file))
+        return route.fulfill({
+          body: await readFile("dist/" + file),
+          contentType: {
+            ".js": "text/javascript",
+            ".html": "text/html",
+            ".css": "text/css",
+            ".woff2": "font/woff2",
+            ".mp3": "audio/mpeg",
+          }[extname(file)],
+        });
+    }
+    errors.push(new URL(url).origin);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  return { page, context, game, network, sent, errors, f };
+}
+
+test("Normal URL: no unauthenticated visits, automatic encrypted write, owner, refresh, logout and opt-out", async (t) => {
+  const { page, context, game, network, sent, errors, f } = await runBrowser(t);
+  await page.goto(game);
+  await page.waitForSelector("#pw");
+  await page.fill("#pw", "wrong");
+  await page.tap("#unlockBtn");
+  await expect(page.locator("#load-note")).toContainText("غير صحيحة");
+  network.deny = true;
+  await page.fill("#pw", example);
+  await page.tap("#unlockBtn");
+  await expect(page.locator("#load-note")).toContainText("تعذّر");
+  assert.equal(sent.length, 0);
+  network.deny = false;
+  await page.tap("#unlockBtn");
+  await page.waitForSelector("#player");
+  await expect.poll(() => f.rows.length, { timeout: 10000 }).toBe(2);
+  const first = sent[0];
+  assert.equal(first.action, "write");
+  assert.equal(f.post({ ...first, seq: 2 }).status, 403);
+  assert.equal(f.post(first).status, 200);
+  assert.equal(f.rows.length, 2);
+  await page.tap('[data-do="shop"]');
+  await page.tap('[data-do="buy:Milk"]');
+  const money = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem("my-little-world:1")).money,
     );
-    const reports = [];
-    guest.on("request", (request) => {
-      if (request.url() === origin + "/track") reports.push(request.method());
-    });
-    await guest.goto(game + "/birthday/");
-    await guest.waitForSelector("#player");
-    await guest.locator("#gear").tap();
-    await expect(guest.locator('[data-do="lock"]')).toBeVisible();
-    await expect(guest.locator('[data-do^="privacy"]')).toHaveCount(0);
-    await guest.evaluate(() => window.dispatchEvent(new Event("online")));
-    await guest.waitForTimeout(2000);
-    assert.deepEqual(reports, []);
-    await declined.close();
-    assert.equal(
-      (
-        await db.query(
-          "select count(*)::int n from mlw.commands where status='applied'",
-        )
-      ).rows[0].n,
-      3,
-    );
-    assert.deepEqual(errors, []);
-  },
-);
+  assert.equal(await money(), 22);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await expect.poll(() => f.rows[1][1]).toBeGreaterThan(1);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  );
+  await expect.poll(() => f.rows[1][1]).toBeGreaterThan(2);
+  const seq = f.rows[1][1];
+  f.post(first);
+  assert.equal(f.rows[1][1], seq);
+  assert.equal(f.rows.length, 2);
+  assert.ok(
+    !/browser|Windows|Chrome|Milk|money|profile/.test(JSON.stringify(f.rows)),
+  );
+  const me = await context.newPage();
+  await me.goto(game + "?me");
+  await expect(me.locator("#visit-login")).toBeVisible();
+  const login = async (password) => {
+    await me.fill("[name=name]", "owner");
+    await me.fill("[name=password]", password);
+    await me.fill("[name=code]", f.otp.generate());
+    await me.tap("#visit-login button");
+  };
+  await login("wrong");
+  await expect(me.locator("[role=status]")).toContainText("بيانات الدخول");
+  await login(f.password);
+  await expect(me.locator("#visits article")).toHaveCount(1, {
+    timeout: 10000,
+  });
+  await expect(me.locator("#visits article")).toContainText("آخر اتصال");
+  await expect(me.locator("#visits article")).toContainText("آخر نشاط");
+  await expect(me.locator("#visits article")).toContainText("المتصفح");
+  assert.equal(f.rows.length, 2);
+  network.offset = 150000;
+  await me.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(me.locator("#visits article")).toContainText(
+    "وقت الانتهاء تقديري",
+  );
+  network.offset = 0;
+  const auth = sent.filter((x) => x.action === "login").at(-1);
+  assert.equal(f.post(auth).status, 401);
+  const read = sent.find((x) => x.action === "visits");
+  assert.equal(f.post(read).rows.length, 1);
+  f.rows.push(["s_corrupt", 1, "c_invalid"]);
+  assert.equal(await money(), 22);
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pagehide")),
+  );
+  await expect(me.locator("#visits article h3 span")).toHaveText(
+    "انتهت الجلسة",
+    {
+      timeout: 16000,
+    },
+  );
+  await expect(me.locator("[role=status]")).toContainText("فك تشفير");
+  const session = f.props.VISITS_SESSION;
+  f.props.VISITS_SESSION = JSON.stringify({
+    ...JSON.parse(session),
+    expires: 0,
+  });
+  assert.equal(f.post(read).status, 401);
+  f.props.VISITS_SESSION = session;
+  await me.tap("#leave");
+  await expect.poll(() => f.post(read).status).toBe(401);
+  await page.goto(game + "?sharing");
+  const checkbox = page.getByRole("checkbox");
+  await expect(page.locator("#player,#lock,#visit-login")).toHaveCount(0);
+  await expect(checkbox).toBeChecked();
+  await checkbox.uncheck();
+  await page.tap("button");
+  await page.waitForSelector("#player");
+  await expect(page).toHaveURL(game);
+  const writes = () => sent.filter((p) => p.action === "write").length;
+  const before = writes();
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await page.waitForTimeout(1200);
+  assert.equal(writes(), before);
+  assert.equal(await money(), 22);
+  assert.equal(await page.evaluate(() => localStorage.getItem("pw")), example);
+  await page.goto(game + "?sharing");
+  await expect(checkbox).not.toBeChecked();
+  assert.ok(
+    !JSON.stringify(sent).includes(example) &&
+      !JSON.stringify(sent).includes(f.password),
+  );
+  assert.deepEqual(errors, []);
+});
+
+test("Remember Me on Android: transient error, heartbeat, offline recovery and duplicate events", async (t) => {
+  const { page, context, game, network, sent, errors, f } = await runBrowser(
+    t,
+    devices["Pixel 7"],
+  );
+  network.fail = 1;
+  await page.addInitScript(
+    (p) => localStorage.setItem("sk_pw", JSON.stringify(p)),
+    example,
+  );
+  await page.clock.install();
+  await page.goto(game);
+  await page.waitForSelector("#player");
+  await expect.poll(() => sent.length).toBe(1);
+  await expect.poll(() => f.rows.length, { timeout: 10000 }).toBe(2);
+  assert.equal(sent.length, 2);
+  await page.waitForTimeout(250);
+  await page.clock.fastForward(46000);
+  await expect.poll(() => sent.length).toBe(3);
+  await context.setOffline(true);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await page.clock.fastForward(98000);
+  assert.equal(sent.length, 3);
+  await context.setOffline(false);
+  await expect.poll(() => sent.length).toBe(4);
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++) {
+      window.dispatchEvent(new Event("online"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+  await page.waitForTimeout(500);
+  assert.equal(sent.length, 4);
+  assert.equal(new Set(sent.map((p) => p.id)).size, 1);
+  assert.deepEqual(
+    sent.map((p) => p.seq),
+    [1, 2, 3, 4],
+  );
+  assert.equal(f.rows.length, 2);
+  assert.equal(f.rows[1][1], 4);
+  assert.deepEqual(errors, []);
+});
+
+test("Independent tabs: sessions start only after each successful login without Remember Me", async (t) => {
+  const { page, context, game, sent, f } = await runBrowser(t);
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    const count = sent.length;
+    await tab.goto(game);
+    await expect(tab.locator("#pw")).toBeVisible();
+    assert.equal(sent.length, count);
+    await tab.uncheck("#rem");
+    await tab.fill("#pw", example);
+    await tab.tap("#unlockBtn");
+    await tab.waitForSelector("#player");
+    await expect.poll(() => sent.length).toBe(count + 1);
+    assert.equal(await tab.evaluate(() => localStorage.getItem("pw")), null);
+  }
+  assert.notEqual(sent[0].id, sent[1].id);
+  assert.equal(f.rows.length, 3);
+  await other.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pagehide")),
+  );
+  await expect.poll(() => sent.length).toBe(3);
+  assert.equal(sent[2].id, sent[1].id);
+  assert.equal(f.rows.length, 3);
+  assert.equal(f.rows[1][1], 1);
+  assert.equal(f.rows[2][1], 2);
+});
+
+test("Desktop: previous opt-out, re-enable and stop sharing across tabs", async (t) => {
+  const { page, context, game, sent, f } = await runBrowser(t, {
+    isMobile: false,
+    hasTouch: false,
+    viewport: { width: 1200, height: 800 },
+  });
+  await page.goto(game);
+  await page.evaluate((p) => {
+    localStorage.setItem("pw", p);
+    localStorage.setItem("mlw-monitor-v1", "no");
+  }, example);
+  await page.reload();
+  await page.waitForSelector("#player");
+  await page.waitForTimeout(750);
+  assert.equal(sent.length, 0);
+  await page.goto(game + "?sharing");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await page.getByRole("checkbox").check();
+  await page.click("button");
+  await page.waitForSelector("#player");
+  await expect.poll(() => f.rows.length).toBe(2);
+  const second = await context.newPage();
+  await second.goto(game + "?sharing");
+  await second.getByRole("checkbox").uncheck();
+  await second.click("button");
+  await second.waitForSelector("#player");
+  const count = sent.length;
+  await second.goto(game + "?sharing");
+  await second.getByRole("checkbox").check();
+  await second.click("button");
+  await second.waitForSelector("#player");
+  await expect.poll(() => sent.length).toBe(count + 1);
+  assert.notEqual(sent.at(-1).id, sent[0].id);
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pagehide")),
+  );
+  await page.waitForTimeout(850);
+  assert.equal(sent.length, count + 1);
+  assert.equal(f.rows.length, 3);
+});
+
+test("Invalid remembered credentials never write; lost acknowledgement updates the original row", async (t) => {
+  const { page, game, network, sent, f } = await runBrowser(t);
+  await page.addInitScript(() => {
+    localStorage.setItem("sk_pw", JSON.stringify("incorrect"));
+    localStorage.setItem("pw", "invalid");
+  });
+  await page.goto(game);
+  await expect(page.locator("#pw")).toBeVisible();
+  assert.equal(sent.length, 0);
+  network.dropReply = true;
+  await page.fill("#pw", example);
+  await page.tap("#unlockBtn");
+  await page.waitForSelector("#player");
+  await expect.poll(() => f.rows[1]?.[1], {timeout: 15000}).toBe(2);
+  assert.equal(f.rows.length, 2);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].id, sent[1].id);
+  assert.equal(f.post(sent[0]).status, 200);
+  assert.equal(f.rows[1][1], 2);
+});
+
+test("iPhone profile: remembered login, visit fields and no duplicates on resume", async (t) => {
+  const { page, context, game, sent, f } = await runBrowser(
+    t,
+    devices["iPhone 13"],
+    process.env.MLW_WEBKIT === "1" ? webkit : chromium,
+  );
+  await page.addInitScript((p) => localStorage.setItem("pw", p), example);
+  await page.goto(game);
+  await expect.poll(() => f.rows.length, { timeout: 15000 }).toBe(2);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await expect.poll(() => sent.length).toBe(2);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  );
+  await expect.poll(() => sent.length).toBe(3);
+  assert.equal(f.rows.length, 2);
+  const me = await context.newPage();
+  await me.goto(game + "?me");
+  await me.fill("[name=name]", "owner");
+  await me.fill("[name=password]", f.password);
+  await me.fill("[name=code]", f.otp.generate());
+  await me.click("#visit-login button");
+  await expect(me.locator("#visits article")).toHaveCount(1, {
+    timeout: 10000,
+  });
+  await expect(me.locator("#visits article")).toContainText("Safari");
+  await expect(me.locator("#visits article")).toContainText("iPhone");
+  await expect(me.locator(".visit-times bdi")).toHaveCount(3);
+});

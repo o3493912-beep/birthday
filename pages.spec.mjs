@@ -21,6 +21,13 @@ test("Pages loads the production assets under the repository path", async ({
   page.on("requestfailed", (request) => errors.push(request.url()));
   page.on("response", (response) => {
     const url = response.url();
+    if (
+      response.request().method() === "POST" &&
+      url.startsWith("https://script.google.com/macros/s/") &&
+      url !== endpoint &&
+      response.ok()
+    )
+      return;
     if ((!url.startsWith(base) && url !== endpoint) || !response.ok())
       errors.push(url);
     loaded.add(url);
