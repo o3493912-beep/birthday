@@ -1,0 +1,91 @@
+name: Deploy My Little World to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: project
+        name: Locate the game and its authentication suite
+        shell: bash
+        run: |
+          # Prefer the upload layout. Older uploads put the protected game
+          # inside game/game alongside an unprotected package in game/.
+          for directory in . game game/game; do
+            if [[ -f "$directory/src/access.ts" || -f "$directory/tests/access.spec.mjs" ]]; then
+              for file in package.json package-lock.json playwright.config.mjs src/main.ts src/access.ts tests/access.spec.mjs tests/legacy.mjs; do
+                if [[ ! -f "$directory/$file" ]]; then
+                  echo "::error::Incomplete project: missing $directory/$file"
+                  exit 1
+                fi
+              done
+              echo "Building $directory and running $directory/tests/access.spec.mjs"
+              echo "directory=$directory" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::Cannot find the game with tests/access.spec.mjs in game/, game/game/ or the repository root."
+          exit 1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ steps.project.outputs.directory }}/package-lock.json
+      - run: npm ci
+        working-directory: ${{ steps.project.outputs.directory }}
+      - name: Test production dashboard protections locally
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: npm run test:production
+      - name: Build Pages with the configured visits service
+        env:
+          VITE_VISITS_URL: ${{ vars.VITE_VISITS_URL }}
+        run: npm run build:pages
+        working-directory: ${{ steps.project.outputs.directory }}
+      - name: Verify the Pages entry point
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: grep -q 'src="/birthday/assets/' dist/index.html
+      - name: Check authentication before uploading the game
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: |
+          npm run portable
+          npx playwright install --with-deps chromium
+          npm test -- --config=./playwright.config.mjs --workers=1 'access\.spec\.mjs$'
+      - name: Verify Pages reporting and privacy with intercepted requests
+        env:
+          VITE_VISITS_URL: ${{ vars.VITE_VISITS_URL }}
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: npm run test:pages-monitor
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ steps.project.outputs.directory }}/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

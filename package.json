@@ -1,0 +1,48 @@
+{
+  "name": "mylittleworld",
+  "version": "1.0.0",
+  "description": "My Little World · عالمي الصغير, a cozy 3D cottage life game",
+  "scripts": {
+    "test": "playwright test",
+    "dev": "vite --host 127.0.0.1 --port 5191 --strictPort",
+    "build": "tsc && vite build",
+    "build:pages": "tsc && node --env-file-if-exists=.env.local server/pages.mjs",
+    "test:production": "node --test server/production.test.mjs",
+    "test:pages-monitor": "node --env-file-if-exists=.env.local --test server/pages-browser.test.mjs visits-google/security.test.mjs",
+    "visits:setup": "node visits-google/setup.mjs",
+    "preview": "vite preview",
+    "format": "prettier --write src tests",
+    "portable": "node portable.mjs",
+    "admin": "node server/index.mjs",
+    "admin:setup": "node server/setup.mjs",
+    "admin:reset-owner": "node server/reset-owner.mjs",
+    "admin:test": "node --test server/monitor.test.mjs server/local.test.mjs server/cloud.test.mjs server/tls.test.mjs",
+    "db:setup": "node server/cloud.mjs setup",
+    "db:migrate": "node server/cloud.mjs migrate",
+    "db:check": "node server/cloud.mjs check",
+    "db:tls": "node server/check-tls.mjs",
+    "admin:cloud": "node server/cloud.mjs admin",
+    "admin:cloud-local": "node server/local.mjs --cloud",
+    "wifi:setup": "node server/wifi.mjs",
+    "admin:browser": "node --test server/browser.test.mjs",
+    "admin:local": "node server/local.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/fredoka": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
+    "@fontsource/tajawal": "^6.0.0",
+    "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.188.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

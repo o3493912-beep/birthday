@@ -1,0 +1,27 @@
+node_modules
+dist
+test-results
+test-results-*
+*.png
+.playwright
+!previews/*.png
+.sound/
+
+.env
+.env.*
+*.env
+*.env.local
+supabase/.temp/
+.mlw-console/
+!.env.example
+owner.json
+visits-private-*.json
+*.pem
+*.key
+*.pfx
+*.dpapi
+MyLittleWorld-WiFi.crt
+*.zip
+My Little World.html
+secrets/
+*.log

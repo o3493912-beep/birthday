@@ -1,0 +1,216 @@
+#mlw-me {
+  --cream: #ffe9cf;
+  --amber: #ffa24d;
+  --line: rgba(255, 233, 207, 0.18);
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  background:
+    radial-gradient(95% 62% at 88% -10%, #ffba698c, transparent 62%),
+    radial-gradient(70% 50% at 10% 108%, #a0461e73, transparent 70%),
+    linear-gradient(#160d15, #27131a 36%, #40201a 72%, #6b361c);
+  color: var(--cream);
+  font:
+    700 16px/1.65 Tajawal,
+    system-ui,
+    sans-serif;
+}
+#mlw-me [hidden] {
+  display: none !important;
+}
+#mlw-me .leaves {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, transparent 38%, #0803069e);
+}
+#mlw-me i {
+  position: absolute;
+  top: -52px;
+  left: calc(2% + var(--i) * 10%);
+  width: 17px;
+  height: 32px;
+  border-radius: 100% 0;
+  background: linear-gradient(116deg, #ffb552 48%, #ad4a1f 50%, #f78743 54%);
+  opacity: 0.36;
+  animation: mlwFall 18s linear infinite;
+  animation-delay: calc(-4.7s * var(--i));
+}
+@keyframes mlwFall {
+  0% {
+    transform: translate(0, 0) rotate(10deg);
+  }
+  50% {
+    transform: translate(-40px, 54vh) rotate(180deg);
+  }
+  100% {
+    transform: translate(15px, 115vh) rotate(410deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mlw-me i {
+    animation: none;
+  }
+}
+#mlw-me section {
+  width: min(100%, 600px);
+  min-width: 0;
+  padding: 28px 16px;
+  margin: auto;
+  text-align: center;
+}
+#mlw-me header {
+  display: block;
+  text-align: center;
+}
+#mlw-me header span {
+  color: var(--amber);
+  font-size: 17px;
+}
+#mlw-me h1 {
+  margin: 0 0 18px;
+  line-height: 1.35;
+  font-size: clamp(26px, 6vw, 36px);
+}
+#mlw-me h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+  color: #ffd9b0;
+}
+#mlw-me .glass {
+  background: rgba(14, 8, 26, 0.65);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 16px 54px #0803063d;
+}
+#mlw-me form {
+  max-width: 360px;
+  margin: auto;
+}
+#mlw-me label {
+  display: block;
+  text-align: right;
+  font-size: 15px;
+  margin: 10px 0;
+}
+#mlw-me input {
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+  width: 100%;
+  padding: 10px 12px;
+  background: rgba(44, 21, 68, 0.4);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--cream);
+  display: block;
+}
+#mlw-me input[name="code"] {
+  text-align: center;
+  letter-spacing: 0.35em;
+}
+#mlw-me :focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+#mlw-me button,
+#mlw-me a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: var(--cream);
+  touch-action: manipulation;
+}
+#mlw-me form button {
+  width: 100%;
+  background: var(--amber);
+  color: #2c1544;
+  border-radius: 99px;
+  margin-top: 10px;
+}
+#mlw-me p {
+  margin: 12px 0 0;
+  color: #ffcca3;
+}
+#mlw-me a,
+#mlw-me .quiet {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  color: #ffdbb5;
+}
+#mlw-me .summary,
+#mlw-me h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#mlw-me #visits {
+  overflow: auto;
+  max-height: min(54dvh, 430px);
+  text-align: right;
+  overscroll-behavior: contain;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+#mlw-me article {
+  all: unset;
+  display: block;
+  text-align: right;
+  border-top: 1px solid var(--line);
+  padding: 12px 4px;
+  line-height: 1.8;
+  font-size: 14px;
+}
+#mlw-me .visit-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+  color: #ffdaaa;
+}
+#mlw-me article > div:not(.visit-times) {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: baseline;
+}
+#mlw-me h3 {
+  font-size: 16px;
+  margin: 0 0 4px;
+  color: #ffd9b0;
+}
+#mlw-me h3 span,
+#mlw-me small {
+  font-size: 13px;
+  color: #dfc9c3;
+}
+#mlw-me .active {
+  color: #8cf2bb;
+}
+#mlw-me .active:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3ddc84;
+  box-shadow: 0 0 8px #3ddc84;
+  margin-inline-end: 6px;
+}
+#mlw-me small {
+  display: block;
+  text-align: inherit;
+}
