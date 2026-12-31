@@ -15,6 +15,7 @@ export const stock: Record<string, number> = {
   "Rose cutting": 5,
 };
 export const prices: Record<string, number> = {
+  Wool: 12,
   Strawberry: 6,
   Tulip: 8,
   Bouquet: 14,
@@ -49,10 +50,14 @@ export type Plot = { crop: string; water: number };
 const counts = () => ({}) as Record<string, number>;
 const initial = {
   version: 2,
-  grants:undefined as Record<string,{before:number,after:number,ok:boolean}>|undefined,
+  grants: undefined as
+    Record<string, { before: number; after: number; ok: boolean }> | undefined,
+  pantry: { meal0: 1, meal3: 1, meal6: 1 } as Record<string, number>,
+  dirty: 0,
+  storage: counts(),
   day: 1,
   energy: 100,
-  hunger: 85,
+  hunger: 52,
   crystals: 0,
   sleeping: false,
   mailDay: 0,
@@ -110,7 +115,7 @@ export const milestones: [string, string, number, () => boolean][] = [
   ["dessert", "أوّل طلب حلوى", 15, () => s.done.desserts > 0],
   ["village", "صاحبة مشروعين", 20, () => s.unlocked.cafe && s.unlocked.dessert],
   ["house", "بيت الأحلام", 15, () => Object.keys(s.items).length >= 9],
-  ["goals", "بداية موفّقة", 25, () => !current()],
+  ["goals", "راعية المزرعة", 25, () => s.done.care >= 3],
 ];
 const key = "my-little-world:1",
   backup = key + ":backup";
@@ -124,7 +129,20 @@ function decode(raw: string): Save {
     throw Error("إصدار الحفظ غير مدعوم");
   const d: Save = { ...initial, ...data, version: 2 };
   d.unlocked = { ...initial.unlocked, ...data.unlocked };
+  if (data.hunger === undefined) d.hunger = 85;
+  if (!data.pantry && d.bag?.Porridge > 0) {
+    d.pantry = {
+      ...initial.pantry,
+      meal0: initial.pantry.meal0 + d.bag.Porridge,
+    };
+    d.bag.Porridge = 0;
+  }
   if (data.version === 1) d.place = d.inside ? "home" : "garden";
+  if (d.place === "boutique" || d.place === "decor") {
+    d.place = "home";
+    d.x = 0;
+    d.z = 2.38;
+  }
   if (!Object.hasOwn(places, d.place)) throw Error("مكان غير صالح");
   d.inside = d.place !== "garden";
   d.speed = 1;
@@ -134,6 +152,7 @@ function decode(raw: string): Save {
   if (data.mailDay === undefined && d.done?.mail) d.mailDay = d.day;
   if (d.time < 480) d.time = 1380;
   for (const k of [
+    "dirty",
     "day",
     "energy",
     "hunger",
@@ -157,6 +176,8 @@ function decode(raw: string): Save {
   ] as const)
     if (!Number.isFinite(d[k])) throw Error("قيمة غير صالحة");
   for (const k of [
+    "storage",
+    "pantry",
     "bag",
     "done",
     "fridge",
@@ -184,6 +205,9 @@ function decode(raw: string): Save {
     !d.unlocked ||
     !d.unlocked[d.place] ||
     typeof d.cafeName !== "string" ||
+    !Number.isSafeInteger(d.dirty) ||
+    d.dirty < 0 ||
+    Object.values(d.pantry).some((n) => !Number.isSafeInteger(n) || n < 0) ||
     d.money < 0 ||
     d.xp < 0 ||
     d.music < 0 ||
@@ -196,7 +220,7 @@ function decode(raw: string): Save {
     throw Error("ملف غير صالح");
   if (
     !Array.isArray(d.plots) ||
-    ![4, 6].includes(d.plots.length) ||
+    ![4, 6, 10].includes(d.plots.length) ||
     d.plots.some((p) => typeof p.crop !== "string" || !Number.isFinite(p.water))
   )
     throw Error("أحواض غير صالحة");
@@ -235,12 +259,15 @@ export const s = load();
 export function save() {
   if (readonly) return false;
   try {
-    const stored=localStorage.getItem(key)
-    if(stored&&stored!==previous&&stored.includes('"grants"')){
-      const posted=JSON.parse(stored).grants
-      if(posted&&Object.keys(posted).some(id=>!Object.hasOwn(s.grants??{},id))){
-        problem="تغيّر الحفظ في تبويب آخر. أعيدي تحميل الصفحة قبل المتابعة."
-        return false
+    const stored = localStorage.getItem(key);
+    if (stored && stored !== previous && stored.includes('"grants"')) {
+      const posted = JSON.parse(stored).grants;
+      if (
+        posted &&
+        Object.keys(posted).some((id) => !Object.hasOwn(s.grants ?? {}, id))
+      ) {
+        problem = "تغيّر الحفظ في تبويب آخر. أعيدي تحميل الصفحة قبل المتابعة.";
+        return false;
       }
     }
     const raw = JSON.stringify(s);
@@ -277,5 +304,5 @@ export function record(id: string) {
   }
   return 0;
 }
-export const current = () => jobs.find((j) => (s.done[j[0]] || 0) < j[2]);
+
 export const level = () => 1 + Math.floor(s.xp / 25);

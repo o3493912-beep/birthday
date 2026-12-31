@@ -70,6 +70,7 @@ for (const url of [base, pathToFileURL("My Little World.html").href]) {
       await page.reload();
       await expect(page.locator("#player")).toBeVisible();
       expect(calls).toEqual(Array(3).fill(["GET", null]));
+      await page.tap("#whatsNew button");
       await page.tap("#gear");
       await page.tap('[data-do="lock"]');
       await expect(page.locator("#pw")).toBeVisible();

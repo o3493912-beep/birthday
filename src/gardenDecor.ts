@@ -168,27 +168,58 @@ const upgrades: {
 } = {
   lamps: { cost: 12, title: "فوانيس صغيرة", where: "على جانبي الممرّ" },
   arch: { cost: 16, title: "قوس الورد", where: "خلف أحواض الزرع" },
+  meadow: {
+    cost: 65,
+    title: "أربعة أحواض في المرج",
+    where: "بعد توسعة الحديقة ويوم رعاية",
+  },
   expansion: { cost: 25, title: "حوضان إضافيّان", where: "مساحة أوسع للزراعة" },
 };
 const shades = ["خشبي", "نعناعي", "وردي"];
 export function gardenMenu() {
-  let body = "<em>رصيدك " + coins(s.money) + "</em>";
+  let body = "<em>رصيدك " + coins(s.money) + "</em><div class=tiles>";
   for (const [key, { cost, title, where }] of Object.entries(upgrades)) {
     const bought = s.garden[key];
+    const locked = key === "meadow" && (s.plots.length < 6 || !s.done.care);
     const control =
-      bought && key === "expansion"
+      bought && (key === "expansion" || key === "meadow")
         ? "<em>تمّت التوسعة</em>"
         : button(
             "garden:" + key,
             bought ? (bought === 1 ? "إخفاء" : "إظهار") : coins(cost),
-            !bought && s.money < cost,
+            locked || (!bought && s.money < cost),
           );
-    body += row(title + "<br><small>" + where + "</small>", control);
+    body +=
+      '<section class="tile"><i>' +
+      (
+        { meadow: "🌾", arch: "🌹", expansion: "🪴", lamps: "🏮" } as Record<
+          string,
+          string
+        >
+      )[key] +
+      "</i><b>" +
+      title +
+      "</b><small>" +
+      where +
+      "</small>" +
+      control +
+      "</section>";
   }
-  body += row(
-    "لون الأحواض<br><small>" + shades[s.garden.palette ?? 0] + "</small>",
-    button("garden:palette", "تغيير اللون"),
-  );
+  body +=
+    '</div><p>لون الأحواض</p><div class="tiles">' +
+    shades
+      .map((label, i) =>
+        button(
+          "garden:palette" + i,
+          '<i style="background:' +
+            ["#ac7748", "#70b59b", "#d98894"][i] +
+            ';width:54px;border-radius:16px"></i>' +
+            label,
+          (s.garden.palette || 0) === i,
+        ),
+      )
+      .join("") +
+    "</div>";
   body += button("shop", "شراء بذور");
   modal("حديقتي", "home", body);
 }
@@ -196,8 +227,8 @@ export function upgrade(
   key: string,
   act: (name: string, time?: number) => void,
 ) {
-  if (key === "palette") {
-    s.garden.palette = ((s.garden.palette ?? 0) + 1) % shades.length;
+  if (key.startsWith("palette")) {
+    s.garden.palette = +key.slice(7);
     fx("place");
     toast("لون الأحواض الآن " + shades[s.garden.palette]);
   } else {
@@ -214,15 +245,18 @@ export function upgrade(
       fx("error");
       return;
     }
-    if (key === "expansion") {
-      if (s.plots.length === 6) return;
-      const blocked = [4, 5].some((i) => {
-        const p = bedCenter(i);
-        return Math.abs(p.x - s.x) < 1.285 && Math.abs(p.z - s.z) < 1.265;
-      });
-      if (s.place === "garden" && blocked) {
-        toast("ابتعدي قليلًا عن موقع الحوضين الجديدين ثم حاولي مجددًا.");
-        fx("error");
+    const plots =
+      key === "meadow" ? [6, 7, 8, 9] : key === "expansion" ? [4, 5] : [];
+    if (plots.length) {
+      if (s.plots.length !== plots[0] || (key === "meadow" && !s.done.care))
+        return;
+      if (
+        plots.some((i) => {
+          const p = bedCenter(i);
+          return Math.abs(p.x - s.x) < 1.3 && Math.abs(p.z - s.z) < 1.3;
+        })
+      ) {
+        toast("ابتعدي عن موقع الأحواض الجديدة");
         return;
       }
     }
@@ -241,13 +275,12 @@ export function upgrade(
         return;
       }
       s.garden[key] = 1;
-      if (key === "expansion")
-        s.plots.push({ crop: "", water: 0 }, { crop: "", water: 0 });
+      for (const i of plots) s.plots[i] = { crop: "", water: 0 };
       act("cheer");
       fx("unlock");
       toast(
-        key === "expansion"
-          ? "أصبح لديكِ " + num(6) + " أحواض للزراعة!"
+        plots.length
+          ? "أصبح لديكِ " + num(s.plots.length) + " أحواض للزراعة!"
           : "إضافة جديدة لحديقتك · " + option.title,
       );
     }

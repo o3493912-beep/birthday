@@ -15,6 +15,7 @@ import {
 } from "./art";
 import { bloom, petal, sprig } from "./gardenArt";
 import { syncDecor, upgrade, gardenMenu } from "./gardenDecor";
+import { pic } from "./cards";
 import { s, give, save } from "./state";
 import { gardenBed, type Area } from "./world";
 import { fx } from "./audio";
@@ -224,7 +225,7 @@ export function refreshPlots(a: Area) {
   });
 }
 
-import {activity} from "./backend/monitor"
+import { activity } from "./backend/monitor";
 export function plot(
   i: number,
   act: Act,
@@ -245,7 +246,13 @@ export function plot(
       .map(([crop, { seed, seconds }]) => {
         const owned = s.bag[seed] ?? 0;
         return row(
-          item(crop) + "<br><small>" + num(seconds) + " ثانية بعد الريّ</small>",
+          '<i style="font-size:32px">' +
+            pic(crop) +
+            "</i> " +
+            item(crop) +
+            "<br><small>" +
+            num(seconds) +
+            " ثانية بعد الريّ</small>",
           button(
             "garden:plant:" + i + ":" + crop,
             owned ? "ازرعي · " + num(owned) : "نفدت الكمية",
@@ -264,21 +271,29 @@ export function plot(
   } else if (!n) {
     p.water = Date.now();
     act("water", 1.64);
-    fx("water");activity("water:"+p.crop+":"+i);
+    fx("water");
+    activity("water:" + p.crop + ":" + i);
     toast(
       "ارتوت النبتة! موعد الحصاد بعد " + num(season(p.crop) / 1000) + " ثانية",
     );
   } else if (n === 3) {
-    give(p.crop, 2);
+    give(p.crop, s.garden.soil ? 3 : 2);
     s.xp += 3;
     fx("harvest");
     act("cheer");
     reward(
       "harvest",
-      item(p.crop) + " × " + num(2) + " · " + num(3) + " نقاط خبرة",
+      item(p.crop) +
+        " × " +
+        num(s.garden.soil ? 3 : 2) +
+        " · " +
+        num(3) +
+        " نقاط خبرة",
     );
-    const crop=p.crop;p.crop = "";
-    p.water = 0;activity("harvest:"+crop+":"+i);
+    const crop = p.crop;
+    p.crop = "";
+    p.water = 0;
+    activity("harvest:" + crop + ":" + i);
   } else {
     const left = Math.max(
       1,

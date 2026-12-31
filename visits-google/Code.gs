@@ -129,7 +129,7 @@ function writeVisit_(p, config, props, now) {
       .matchCase(true)
       .findNext();
   const row = hit ? hit.getRow() : last + 1;
-  if (hit && Number(sheet.getRange(row, 2).getValue()) >= p.seq)
+  if (hit && (Number(sheet.getRange(row, 2).getValue()) === -1 || Number(sheet.getRange(row, 2).getValue()) >= p.seq))
     return { status: 200 };
   sheet.getRange(row, 1, 1, 3).setValues([[id, p.seq, "c_" + p.c]]);
   SpreadsheetApp.flush();
@@ -157,14 +157,24 @@ function route_(p) {
     props.deleteProperty("VISITS_SESSION");
     return { status: 200 };
   }
-  if (p.action !== "visits") return { status: 400 };
+  if (p.action !== "visits" && p.action !== "remove") return { status: 400 };
   const sheet = sheet_(props);
   const last = sheet.getLastRow();
+  // Erase the ciphertext under the write lock. Block future beats for this id.
+  if (p.action === "remove") {
+    if (typeof p.id !== "string" || !/^[a-f0-9]{32}$/.test(p.id)) return {status:400};
+    const id = "s_" + p.id;
+    const hit = last > 1 && sheet.getRange(2,1,last-1,1).createTextFinder(id).matchEntireCell(true).matchCase(true).findNext();
+    if (!hit) return {status:404};
+    sheet.getRange(hit.getRow(),1,1,3).setValues([[id,-1,""]]);
+    SpreadsheetApp.flush();
+    return {status:200};
+  }
   const n = Math.min(50, last - 1);
   const rows = n
     ? sheet
         .getRange(last - n + 1, 1, n, 3)
-        .getValues()
+        .getValues().filter(r => r[2] !== "")
         .reverse()
         .map((r) => ({
           id: String(r[0]).slice(2),
@@ -185,7 +195,7 @@ function doPost(e) {
     } catch (_) {
       return reply_({ status: 400 });
     }
-    if (!p || !["login", "visits", "logout", "write"].includes(p.action))
+    if (!p || !["login", "visits", "logout", "write", "remove"].includes(p.action))
       return reply_({ status: 400 });
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(5000)) return reply_({ status: 503 });

@@ -123,7 +123,14 @@ function manage() {
     '<div class="vendor-swatches">' +
     palettes
       .map((name, i) =>
-        btn("biz:theme" + i, (i === theme ? "✓ " : "") + name, i === theme),
+        btn(
+          "biz:theme" + i,
+          (sweet ? ["🍓", "🪻", "🍑"] : ["🌿", "🩵", "🌹"])[i] +
+            " " +
+            (i === theme ? "✓ " : "") +
+            name,
+          i === theme,
+        ),
       )
       .join("") +
     "</div>";
@@ -203,7 +210,7 @@ function resetDrink() {
     delete b[k];
 }
 
-import {activity} from "./backend/monitor"
+import { activity } from "./backend/monitor";
 const ledger = s.business;
 const sweet = () => s.place === "dessert";
 const prefix = () => (sweet() ? "pastry" : "coffee");
@@ -250,10 +257,18 @@ export function updateOrders() {
     ? [1, 0]
         .map((i) => {
           const status = phase(i);
-          const node=seats.things.find(o=>o.id===guest(i))?.node
-          if(node&&status&&node.userData.reported!==status){
-            node.userData.reported=status
-            activity("customer:"+status+":"+guestName(serial(i))+":"+labels(i),true)
+          const node = seats.things.find((o) => o.id === guest(i))?.node;
+          if (node && status && node.userData.reported !== status) {
+            node.userData.reported = status;
+            activity(
+              "customer:" +
+                status +
+                ":" +
+                guestName(serial(i)) +
+                ":" +
+                labels(i),
+              true,
+            );
           }
           const text =
             status === "happy"
@@ -345,7 +360,14 @@ function machine() {
           .map((x, i) =>
             btn(
               "biz:step" + i,
-              '<i style="background:' + colors[n][i] + '"></i>' + x,
+              '<span style="font-size:25px">' +
+                [
+                  ["☕", "🍫", "🍵", "🫖"],
+                  ["♨️", "🥛", "🧊"],
+                  ["🥛", "🍫", "🍦", "✕", "🍯", "☁️", "🌹"],
+                ][n][i] +
+                "</span> " +
+                x,
             ),
           )
           .join("") +
@@ -394,25 +416,29 @@ function deliver(i: number, act: (a: string) => void) {
     Math.min(5, 4 + Number(fast) + Number(favorite) - (b[p + "Mistakes"] || 0)),
   );
   b[p + "Mistakes"] = 0;
-  const pay = sweet()
-    ? prices[wanted(i)] + 6 + (fast ? 4 : 0) + (b.oven ? 3 : 0)
-    : 12 +
-      (recipeFor(i) === special ? 8 : 0) +
-      (favorite ? 5 : 0) +
-      rating +
-      (fast ? 4 : 0) +
-      m * 3 +
-      (carrying() === 2 ? 10 : carrying() === 3 ? 8 : 0);
+  const pay =
+    (s.garden.tips ? 5 : 0) +
+    (sweet()
+      ? prices[wanted(i)] + 6 + (fast ? 4 : 0) + (b.oven ? 3 : 0)
+      : 12 +
+        (recipeFor(i) === special ? 8 : 0) +
+        (favorite ? 5 : 0) +
+        rating +
+        (fast ? 4 : 0) +
+        m * 3 +
+        (carrying() === 2 ? 10 : carrying() === 3 ? 8 : 0));
   const sales = sweet() ? "sweetSales" : "sales",
     done = sweet() ? "desserts" : "drinks";
-  const servedLabel=labels(i)
+  const servedLabel = labels(i);
   b[p + "Stars" + i] = rating;
   b[p + i] = n + 2;
   b[sales] = (b[sales] || 0) + pay;
   b[p + "Tray"] = b[p + "Seat"] = b[p + "Start"] = 0;
   s.done[done] = (s.done[done] || 0) + 1;
   s.daily[done] = (s.daily[done] || 0) + 1;
-  earn(pay);activity("serve:"+servedLabel+":"+rating);
+  if (((s.done.drinks || 0) + (s.done.desserts || 0)) % 5 === 0) s.crystals++;
+  earn(pay);
+  activity("serve:" + servedLabel + ":" + rating);
   act("cheer");
   fx("reward");
   toast("★".repeat(rating) + "   +" + pay + " Coins");

@@ -1,6 +1,5 @@
 import "./style.css";
-import { tasks } from "./daily";
-import { s, current, level, problem } from "./state";
+import { s, level, problem } from "./state";
 import { icon } from "./icons";
 import { num, places } from "./arabic";
 import { fx } from "./audio";
@@ -12,14 +11,14 @@ export const row = (text: string, action: string) =>
 export const circle = (id: string, name: string) =>
   `<button class="round" data-do="${id}" aria-label="${name}">${icon(id)}</button>`;
 const dock = (id: string, name: string) =>
-  `<button data-do="${id}" aria-label="${name}">${icon(id)}<span>${name}</span></button>`;
+  `<button data-do="${id}" aria-label="${name}">${icon(id === "local" ? "shop" : id)}<span>${name}</span></button>`;
 $("ui").innerHTML = `
 <button id="player" data-do="profile" class="pill"><div id="portrait">${icon("face")}</div><div><div class="name">سما <small id="level"></small></div><div id="bar"><div id="xp"></div></div><div id="vitals"></div></div></button>
-<button class="pill" id="money" data-do="shop">${icon("coin")}<span id="amount"></span><small id="gems"></small></button>
+<button class="pill" id="money" data-do="rewards">${icon("coin")}<span id="amount"></span><small id="gems"></small></button>
 <div id="clock" class="pill"></div>
 ${circle("gear", "الإعدادات").replace("<button", '<button id="gear"')}
-<button id="quest" data-do="journal"></button>
-<nav id="dock" aria-label="القائمة">${dock("bag", "الحقيبة")}${dock("journal", "المهام")}${dock("shop", "السوق")}${dock("home", "التزيين")}${dock("map", "الخريطة")}</nav>
+<button id="quest" data-do="bag">${icon("bag")} الحقيبة</button>
+<nav id="dock" aria-label="القائمة">${dock("local", "المكان")}${dock("home", "التزيين")}${dock("map", "الخريطة")}</nav>
 <button id="place" class="pill" data-do="map">${icon("map")}<span></span></button>
 <div id="keys">تحرّكي بالأسهم أو انقري على وجهتك<br>اسحبي لتدوير الكاميرا</div>
 <div id="stick" aria-label="عصا التحكّم"><div></div></div>
@@ -32,24 +31,31 @@ export function hud() {
   $("xp").style.width = (s.xp % 25) * 4 + "%";
   $("amount").textContent = num(s.money) + " Coins";
   $("gems").textContent = "💎 " + s.crystals;
-  const j = current();
-  const msg = j
-    ? j[1] +
-      (j[2] > 1
-        ? ' <bdi dir="ltr">' +
-          num(s.done[j[0]] || 0) +
-          "/" +
-          num(j[2]) +
-          "</bdi>"
-        : "")
-    : tasks().find((g) => !g.complete)?.title || "أتممتِ مهام اليوم";
-  $("quest").innerHTML =
-    icon("journal") +
-    "<span><strong>" +
-    (j ? "بداية جديدة" : "مهام اليوم") +
-    "</strong>" +
-    msg +
-    "</span>";
+  const decor = $("dock").querySelector<HTMLButtonElement>("[data-do=home]")!;
+  const label = (
+    {
+      home: "البيت",
+      garden: "الحديقة",
+      annex: "الاستوديو",
+      cafe: "المقهى",
+      dessert: "المحلّ",
+    } as Record<string, string>
+  )[s.place];
+  decor.hidden = !label;
+  decor.querySelector("span")!.textContent = "تزيين " + label;
+  $("dock").querySelector("[data-do=local] span")!.textContent =
+    (
+      {
+        home: "المطبخ",
+        garden: "المزرعة",
+        annex: "الموسيقى",
+        cafe: "الطلبات",
+        dessert: "المخبز",
+        craft: "الهدايا",
+        orchard: "القطف",
+        studio: "الأقمشة",
+      } as Record<string, string>
+    )[s.place] || "المكان";
   $("place").querySelector("span")!.textContent =
     s.place === "cafe" ? s.cafeName : places[s.place];
   clock();
@@ -60,7 +66,7 @@ export function hud() {
 }
 export function clock() {
   $("vitals").innerHTML =
-    `<span aria-label="الطاقة">⚡${Math.ceil(s.energy)}</span><span aria-label="الشبع" style="color:${s.hunger <= 15 ? "#c1323e" : "#357361"}">🍴${Math.ceil(s.hunger)}</span>`;
+    `<span aria-label="الطاقة">⚡${Math.ceil(s.energy)}</span><span aria-label="الشبع" style="color:${s.hunger < 25 ? "#c1323e" : "#357361"}">🍴${Math.ceil(s.hunger)}</span>`;
   const h = Math.floor(s.time / 60);
   $("clock").innerHTML =
     icon(h >= 18 || h < 6 ? "moon" : "sun") +

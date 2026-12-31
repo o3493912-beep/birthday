@@ -1,23 +1,23 @@
-import {activity} from "./backend/monitor"
+import { activity } from "./backend/monitor";
 import * as T from "three";
-import { s, give, record } from "./state";
-import { meals, nutrition, morning } from "./daily";
+import { s, record } from "./state";
+import { morning } from "./daily";
+import { mealInfo, hungryLine, period, dishes as menuMeals } from "./meals";
 import { type Area, type Thing } from "./world";
 import { Walker, route } from "./controller";
 import { group, ball, rod, ring, box, bake, cream, gold } from "./art";
 import { fx } from "./audio";
 import { $, hud, toast, button, clock, open } from "./ui";
-import { item } from "./arabic";
+
 import { camera } from "./engine";
 import { type Follow } from "./camera";
 
 type Stage =
+  | "supper"
   | "idle"
   | "bed"
   | "sleep"
   | "wake"
-  | "stove"
-  | "cook"
   | "carry"
   | "set"
   | "sit"
@@ -49,6 +49,16 @@ export function makeRoutine(
   layer.id = "routine";
   layer.hidden = true;
   $("ui").append(layer);
+  const speech = document.createElement("div");
+  speech.id = "speech";
+  speech.hidden = true;
+  $("ui").append(speech);
+  let bubbleTime = 0,
+    lastPeriod = -1;
+  function say(line: string) {
+    speech.textContent = line;
+    bubbleTime = 4.5;
+  }
   const marker = document.createElement("span");
   marker.id = "newMail";
   marker.textContent = "!";
@@ -71,69 +81,60 @@ export function makeRoutine(
     portion = group(plate);
   rod(plate, cream, 0, 0.015, 0, 0.264, 0.033, 0.217, 28);
   rod(plate, gold, 0, 0.036, 0, 0.237, 0.009, 0.232, 28);
-  const pancakes = group(portion);
-  for (let i = 0; i < 3; i++)
-    rod(
-      pancakes,
-      i % 2 ? "#ffcc82" : "#d98944",
-      0,
-      0.067 + i * 0.045,
-      0,
-      0.175,
-      0.045,
-      0.166,
-      24,
-    );
-  for (let j = -1; j <= 1; j++)
-    ball(pancakes, "#e9444b", j * 0.072, 0.202, 0.032 * j, 0.046, 0.055, 0.043);
-  const bowl = group(portion),
-    cake = group(portion),
-    donut = group(portion),
-    fruit = group(portion),
-    carrot = group(portion),
-    milk = group(portion),
-    cookie = group(portion);
-  rod(bowl, "#43968b", 0, 0.115, 0, 0.205, 0.14, 0.115);
-  ring(bowl, cream, 0, 0.184, 0, 0.202, 0.014);
-  rod(bowl, "#f8ce92", 0, 0.184, 0, 0.182, 0.012);
-  for (let i = -1; i < 2; i++)
-    ball(bowl, "#db5057", i * 0.073, 0.194, i * 0.03, 0.042);
-  rod(cake, "#854132", 0, 0.127, 0, 0.174, 0.17);
-  rod(cake, "#ffe4bc", 0, 0.129, 0, 0.176, 0.035);
-  rod(cake, "#fa89a0", 0, 0.22, 0, 0.18, 0.04);
-  ball(cake, "#ce4148", 0, 0.26, 0, 0.055);
-  ring(donut, "#ce7943", 0, 0.117, 0, 0.128, 0.076);
-  ring(donut, "#f2839d", 0, 0.16, 0, 0.128, 0.056);
-  for (let j = -1; j <= 1; j++) {
-    ball(
-      fruit,
-      "#ed454a",
-      j * 0.106,
-      0.136,
-      j === 0 ? 0.074 : -0.05,
-      0.094,
-      0.105,
-      0.095,
-    );
-    ball(
-      fruit,
-      "#70ae45",
-      j * 0.106,
-      0.232,
-      j === 0 ? 0.074 : -0.05,
-      0.066,
-      0.019,
-      0.044,
-    );
-    rod(cookie, "#c77c3b", 0, 0.104 + j * 0.04, 0, 0.156, 0.039);
-    ball(cookie, "#653228", j * 0.083, 0.17, j === 0 ? 0.068 : -0.04, 0.024);
-  }
-  rod(carrot, "#eb8333", 0, 0.11, 0, 0.09, 0.32, 0.01).rotation.z = 1.57;
-  ball(carrot, "#629945", -0.164, 0.116, 0, 0.069, 0.034, 0.078);
-  rod(milk, "#e6f8f8", 0, 0.19, 0, 0.114, 0.3, 0.095);
-  rod(milk, cream, 0, 0.345, 0, 0.098, 0.009);
-  const dishes = [pancakes, bowl, cake, donut, fruit, carrot, milk, cookie];
-  for (const dish of dishes) bake(dish);
+  const dishes = menuMeals.map((meal, i) => {
+    const food = group(portion);
+    if ([4, 6, 8].includes(i)) {
+      rod(food, "#43968b", 0, 0.115, 0, 0.205, 0.14, 0.115);
+      ring(food, cream, 0, 0.184, 0, 0.202, 0.014);
+      rod(food, i === 6 ? "#eda045" : "#db6640", 0, 0.184, 0, 0.182, 0.012);
+      if (i === 8)
+        for (let k = 0; k < 7; k++)
+          ring(
+            food,
+            "#ffce62",
+            Math.sin(k) * 0.08,
+            0.21 + k * 0.004,
+            Math.cos(k) * 0.08,
+            0.059,
+            0.016,
+          );
+    } else if (i === 2 || i === 7) {
+      for (let n = 0; n < 4; n++)
+        box(
+          food,
+          ["#c88741", "#81b747", "#ffb734", "#eeb362"][n],
+          0,
+          0.08 + n * 0.042,
+          0,
+          0.32,
+          0.05,
+          0.248,
+          0.018,
+        );
+    } else if (i === 5) {
+      ball(food, "#ea7544", 0, 0.11, 0, 0.161, 0.07, 0.089);
+      rod(food, "#df6c42", -0.159, 0.11, 0, 0.07, 0.09, 0.008, 3).rotation.z =
+        1.57;
+      ball(food, "#462a21", 0.105, 0.166, 0, 0.014);
+    } else if (i !== 3) {
+      ball(food, "#fffbed", 0, 0.073, 0, 0.166, 0.04, 0.141);
+      ball(food, i === 1 ? gold : "#b0bb57", 0, 0.112, 0, 0.078, 0.043, 0.064);
+    }
+    const count = i === 3 ? 18 : 5;
+    for (let j = 0; j < count; j++) {
+      const r = i === 3 ? 0.05 + j * 0.007 : 0.143;
+      ball(
+        food,
+        j % 2 ? "#76ad44" : i === 0 ? "#3e483c" : "#d85032",
+        Math.sin(j * 2.4) * r,
+        [4, 6, 8].includes(i) ? 0.205 : i === 3 ? 0.154 - 0.003 * j : 0.104,
+        Math.cos(j * 2.4) * r,
+        i === 3 ? 0.062 : 0.029,
+      );
+    }
+    bake(food);
+    return food;
+  });
   bake(plate);
   plate.visible = false;
   const spare = group(scene);
@@ -142,12 +143,9 @@ export function makeRoutine(
   bake(spare);
   spare.visible = false;
   const find = (id: string) => area().things.find((o) => o.id === id);
-  const walking = () =>
-    stage === "bed" ||
-    stage === "carry" ||
-    stage === "sit" ||
-    stage === "stove";
+  const walking = () => stage === "bed" || stage === "carry" || stage === "sit";
   function step(next: Stage, msg = "", to?: Thing) {
+    if (msg) say(msg);
     stage = next;
     elapsed = 0;
     walk.cancel();
@@ -158,15 +156,20 @@ export function makeRoutine(
       (next === "sleep"
         ? '<span id="dream"><i>z</i><i>z</i><i>Z</i></span>'
         : "") +
-      (msg ? "<b>" + msg + "</b>" : "") +
-      (next === "ready" ? button("eat", "🍴 تناولي " + item(food)) : "") +
-      (["carry", "sit", "ready", "set"].includes(next)
+      (next === "ready"
+        ? button("eat", "🍴 تناولي " + (mealInfo(food)?.name || "وجبة خفيفة"))
+        : "") +
+      (s.time < 1380 && ["carry", "sit", "ready", "set"].includes(next)
         ? button("later", "لاحقًا")
         : "");
     if (to) {
       const path = route(area(), true, pos, to, to);
       if (path) walk.path = path;
-      else if (next !== "bed") {
+      else if (s.time >= 1380 && next === "carry") {
+        chair = table = undefined;
+      } else if (s.time >= 1380 && next === "sit") {
+        chair = undefined;
+      } else if (next !== "bed") {
         end();
         toast("اتركي ممرًّا إلى المائدة والموقد.");
         return;
@@ -183,8 +186,28 @@ export function makeRoutine(
   }
   function sleep(forced = false) {
     if (stage === "sleep" || stage === "bed" || stage === "wake") return;
+    if (!s.sleeping && s.hunger < 25) {
+      if (!forced) {
+        say("أنا جائعة… لازم آكل قبل النوم");
+        return;
+      }
+      prepare(false);
+      step("supper", "أنا جائعة… لازم أتعشّى قبل النوم");
+      const available = menuMeals.filter(
+        (d) => d.slot === 2 && s.pantry[d.id] && d.fill + s.hunger >= 25,
+      );
+      layer.innerHTML =
+        "<b>العشاء قبل النوم</b>" +
+        (available.length
+          ? available
+              .map((d) => button("late:" + d.id, d.icon + " " + d.name))
+              .join("")
+          : button("late:rescue", "🥣 حساء الطوارئ · شبع 25 فقط"));
+      return;
+    }
     plate.visible = false;
-    s.sleeping = true;activity(forced?"sleep:auto":"sleep:bed");
+    s.sleeping = true;
+    activity(forced ? "sleep:auto" : "sleep:bed");
     prepare(true);
     const obj = find("bed");
     if (!obj) {
@@ -195,8 +218,12 @@ export function makeRoutine(
     step("bed", forced ? "تعبت كتير، ما بقدر كمّل هيك…" : "حان وقت النوم", obj);
     persist();
   }
-  function meal(id = "") {
-    if (stage !== "idle" || (id && (!meals(id) || !s.bag[id]))) return;
+  function meal(id: string) {
+    if (
+      stage !== "idle" ||
+      (id !== "rescue" && (mealInfo(id)?.slot !== period() || !s.pantry[id]))
+    )
+      return;
     prepare(false);
     food = id;
     table = find("table");
@@ -211,32 +238,22 @@ export function makeRoutine(
         (a, b) =>
           pos.distanceTo(a.node.position) - pos.distanceTo(b.node.position),
       )[0];
-    if (!id) step("stove", "سأحضّر عصيدة دافئة", find("oven"));
-    else carry();
+    carry();
   }
   function carry() {
     const serving =
-      food === "Porridge"
-        ? bowl
-        : food === "Milk"
-          ? milk
-          : food === "Carrot"
-            ? carrot
-            : food === "Donut"
-              ? donut
-              : food === "Cookies"
-                ? cookie
-                : food === "Strawberry" || food === "Tomato"
-                  ? fruit
-                  : /pancakes/i.test(food)
-                    ? pancakes
-                    : cake;
+      dishes[food === "rescue" ? 6 : menuMeals.findIndex((d) => d.id === food)];
     for (const dish of dishes) dish.visible = dish === serving;
     plate.visible = true;
     portion.scale.setScalar(1);
-    step("carry", "إلى المائدة · " + item(food), table);
+    step("carry", "إلى المائدة · " + (mealInfo(food)?.name || "حساء"), table);
   }
   function command(key: string) {
+    if (stage === "supper" && key.startsWith("late:")) {
+      stage = "idle";
+      meal(key.slice(5));
+      return;
+    }
     if (stage === "ready" && key === "eat") {
       chew = -1;
       step("eat", "بالهناء والشفاء");
@@ -249,32 +266,36 @@ export function makeRoutine(
     }
   }
   function time(dt: number) {
-    if (stage === "wake" || stage === "sleep" || stage === "bed") return;
+    if (stage !== "idle") return;
+    if (s.time >= 1380 || s.sleeping) {
+      sleep(true);
+      return;
+    }
     const m = Math.floor(s.time);
     s.time = Math.min(1380, s.time + dt * 1.5);
     s.energy = Math.max(0, (1380 - s.time) / 9);
     s.hunger = Math.max(0, s.hunger - dt * 0.21);
     if (s.time >= 1380 || s.sleeping) {
+      clock();
       sleep(true);
       return;
     }
     if (m !== Math.floor(s.time)) clock();
-    if (s.hunger > 15) {
+    if (s.hunger >= 40) {
       starved = 0;
+      lastPeriod = -1;
       return;
     }
-    if (stage !== "idle") return;
-    if (starved === 0) {
-      toast("جعت كتير… لازم آكل شي!");
+    if (starved === 0 || starved > 55 || lastPeriod !== period()) {
+      say(hungryLine());
       fx("hungry");
+      lastPeriod = period();
+      starved = 0;
     }
     starved += dt;
-    if (starved > 14 && !open()) {
-      starved = 0;
-      meal(Object.keys(s.bag).find((k) => s.bag[k] && meals(k)));
-    }
   }
   function update(dt: number, avatar: T.Group) {
+    bubbleTime -= dt;
     elapsed += dt;
     if (walking() && (walk.path.length === 0 || elapsed > 10)) {
       walk.cancel();
@@ -287,9 +308,6 @@ export function makeRoutine(
         cam.elevation = 1.08;
         fx("sleep");
         step("sleep", "تصبحين على خير يا سما");
-      } else if (stage === "stove") {
-        fx("mix");
-        step("cook", "شوفان وماء دافئ…");
       } else if (stage === "carry") {
         start.copy(plate.position);
         if (table) {
@@ -303,15 +321,9 @@ export function makeRoutine(
         fx("place");
       } else step("ready");
     }
-    if (stage === "cook" && elapsed > 3) {
-      food = "Porridge";
-      give(food);
-      record("cook");activity("cook:Porridge");
-      fx("bake");
-      carry();
-    }
     if (stage === "sleep" && elapsed >= 6) {
-      morning();activity("morning");
+      morning();
+      activity("morning");
       persist();
       hud();
       step("wake", "صباح الخير! الساعة 8:00");
@@ -364,12 +376,17 @@ export function makeRoutine(
         }
         portion.scale.setScalar(Math.max(0, 1 - elapsed / 3.6));
         if (elapsed > 3.6) {
-          give(food, -1);
-          s.hunger = Math.min(100, s.hunger + nutrition(food));
-          record("eat");activity("eat:"+food);
+          if (food === "rescue") s.hunger = 25;
+          else {
+            s.pantry[food]--;
+            s.hunger = Math.min(100, s.hunger + mealInfo(food)!.fill);
+          }
+          s.dirty++;
+          record("eat");
+          activity("eat:" + food);
           starved = 0;
           end();
-          toast("الحمد لله");
+          say("الحمد لله");
           fx("reward");
           return "cheer";
         }
@@ -377,9 +394,11 @@ export function makeRoutine(
       }
       return chair ? "sit" : "";
     }
-    return stage === "cook" ? "cook" : stage === "set" ? "reach" : "";
+    return stage === "set" ? "reach" : "";
   }
   function markers() {
+    if (bubbleTime > 0) stamp(spot.copy(pos).setY(2.18), speech);
+    else speech.hidden = true;
     const mailbox = s.place === "garden" && s.mailDay !== s.day && find("mail");
     if (mailbox) stamp(spot.set(mailbox.x, 2.04, mailbox.z), marker);
     else marker.hidden = true;
@@ -388,6 +407,7 @@ export function makeRoutine(
   }
   return {
     sleep,
+    say,
     meal,
     command,
     time,

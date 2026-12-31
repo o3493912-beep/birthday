@@ -17,11 +17,13 @@ export function free(
 ) {
   if (
     inside
-      ? Math.abs(x) > 5.46 - margin || Math.abs(z) > 3.89 - margin
+      ? Math.abs(x) > (a.expanded ? 7.96 : 5.46) - margin ||
+        z < -3.89 + margin ||
+        z > (a.expanded ? 6.89 : 3.89) - margin
       : x < -6.91 + margin ||
         x > 8.81 - margin ||
         z < -6.78 + margin ||
-        z > 8.83 - margin
+        z > 18.83 - margin
   )
     return false;
   return !a.walls.some((o) => dist(x, z, o) < margin);

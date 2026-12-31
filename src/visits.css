@@ -165,6 +165,17 @@
   margin: 8px 0 12px;
   overflow-wrap: anywhere;
 }
+#mlw-me article button.quiet {
+  display: block;
+  margin: 6px auto 0 0;
+  min-height: 44px;
+  padding: 6px 13px;
+  background: #9b3544;
+  color: white;
+  text-decoration: none;
+  border: 1px solid #ef9fa0;
+  border-radius: 15px;
+}
 #mlw-me article {
   all: unset;
   display: block;

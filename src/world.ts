@@ -39,6 +39,7 @@ export type Thing = {
 };
 export type Area = {
   root: T.Group;
+  expanded?: boolean;
   things: Thing[];
   walls: Thing[];
   sway: Obj[];
@@ -162,6 +163,11 @@ const rails = [
   ["#bf5d68", "#f98988"],
 ];
 export function bedCenter(i: number) {
+  if (i >= 6)
+    return {
+      x: 4.25 + (i % 2) * 2.34,
+      z: 9.24 + Math.floor((i - 6) / 2) * 2.14,
+    };
   return { x: 3.59 + (i % 2) * 2.02, z: 2.931 + Math.floor(i / 2) * 1.97 };
 }
 
@@ -338,11 +344,10 @@ export function garden() {
     }
   }
   for (const [x, z, angle, len] of [
-    [-7.12, 1, PI / 2, 16],
-    [9, 1, PI / 2, 16],
+    [-7.12, 6, PI / 2, 26],
+    [9, 6, PI / 2, 26],
     [1, -7, 0, 16],
-    [-4.12, 9, 0, 6],
-    [5.96, 9, 0, 6],
+    [1, 19, 0, 16],
   ]) {
     const fence = group(geo, x, 0, z);
     fence.rotation.y = angle;
@@ -372,7 +377,7 @@ export function garden() {
     tree(
       a,
       r * Math.sin(u),
-      r * Math.cos(u),
+      (Math.cos(u) > 0 ? r + 9 : r) * Math.cos(u),
       rand(1, 2.12),
       i % 7 === 1,
       sector,
@@ -382,7 +387,7 @@ export function garden() {
       pick(["#5aa974", "#9dc85d", "#62af82"]),
       23 * Math.sin(u),
       -2.47,
-      23 * Math.cos(u),
+      (Math.cos(u) > 0 ? 32 : 23) * Math.cos(u),
       8,
       rand(4, 8),
       9,
@@ -419,7 +424,7 @@ export function garden() {
   }
   for (let i = 0; i < 52; i++) {
     const x = i % 2 === 0 ? rand(-7, 9) : pick([-7, 8.93]),
-      z = i % 2 === 0 ? pick([-6.92, 9.15]) : rand(-6.95, 9.1);
+      z = i % 2 === 0 ? pick([-6.92, 18.95]) : rand(-6.95, 9.1);
     if (Math.abs(x) < 4 && z > 8) continue;
     bush(x, z, rand(0.51, 1.15));
   }

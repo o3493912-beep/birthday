@@ -2,6 +2,7 @@ import "./visits.css";
 import { sheets, sheetReader } from "./sheet-visits";
 
 type Visit = {
+  id?: string;
   started: string;
   ended: string | null;
   seen: string;
@@ -164,6 +165,39 @@ export function showVisits() {
             ? ""
             : " · " + day.format(last));
         row.append(hint);
+      }
+      if (reader && v.id) {
+        const remove = document.createElement("button");
+        remove.className = "quiet";
+        remove.textContent = "حذف الزيارة";
+        remove.onclick = async () => {
+          if (busy) {
+            note.textContent = "جارٍ تحديث السجلّ، حاولي مجددًا بعد لحظات.";
+            return;
+          }
+          if (!token || !confirm("حذف هذه الزيارة فقط؟ لا يمكن التراجع."))
+            return;
+          const current = version;
+          busy = true;
+          remove.disabled = true;
+          try {
+            await request("remove", { id: v.id });
+            if (current === version) row.remove();
+          } catch (e) {
+            if (current === version) {
+              if (e === 401) lock("انتهت الجلسة.");
+              else
+                note.textContent =
+                  "تعذّر حذف الزيارة. تحقّق من الاتصال وإصدار خدمة السجلّ.";
+            }
+            return;
+          } finally {
+            busy = false;
+            remove.disabled = false;
+          }
+          await refresh();
+        };
+        row.append(remove);
       }
       return row;
     });

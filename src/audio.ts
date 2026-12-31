@@ -94,6 +94,14 @@ export function fx(id: string) {
     burst(hz, hz * 1.22, len, v, at);
   const r = 0.88 + Math.random() * 0.24;
   switch (id) {
+    case "keyLow":
+    case "keyMid":
+    case "keyHigh": {
+      const f = id === "keyLow" ? 329.63 : id === "keyMid" ? 440 : 587.33;
+      burst(f, f, 0.46, 0.17);
+      burst(f * 2, f * 2, 0.22, 0.038);
+      break;
+    }
     case "walk":
     case "run":
       dust((s.inside ? 630 : 1620) * r, 0.16, 0.13);
@@ -140,6 +148,7 @@ export function fx(id: string) {
       dust(id === "fridge" ? 2900 : 1000, 0.6, 0.27, 0.025);
       break;
     case "hungry":
+      dust(180, 0.85, 0.095);
       burst(136, 58, 0.63, 0.13);
       burst(105, 72, 0.45, 0.09, 0.4);
       break;

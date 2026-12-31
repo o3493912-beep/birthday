@@ -24,7 +24,7 @@ test("Sama’s first day", async ({ page: p }) => {
       .first()
       .click({ timeout: 10000 });
   const go = async (id) => {
-    await click("map");
+    await click("local");
     await click("go:" + id);
   };
   const see = async (text) =>
@@ -50,6 +50,7 @@ test("Sama’s first day", async ({ page: p }) => {
   await shot("water");
   expect((await state()).plots[0].water).toBeGreaterThan(0);
   await click("bag");
+  await click("sellFood:Bouquet");
   await click("sell:Bouquet");
   await click("close");
   await go("door");
@@ -59,30 +60,25 @@ test("Sama’s first day", async ({ page: p }) => {
   await delay(1100);
   await shot("arrival");
   await go("fridge");
-  await see("الثلاجة");
+  await see("طعام سما");
   await delay(600);
   await shot("fridge");
+  await click("close");
+  await click("local");
+  await click("ingredients");
   for (const x of ["Milk", "Egg", "Flour"]) await click("take:" + x);
   await click("close");
   await go("oven");
-  await see("دفتر الوصفات");
-  await click("cook:recipe:0");
-  await p.locator('[data-do="cook:add:Egg"]').dragTo(p.locator("#bowl"));
-  await click("cook:add:Milk");
-  await click("cook:add:Flour");
-  for (let n = 0; n < 3; n++) await click("cook:mix");
-  await click("cook:flip");
-  expect((await state()).bag.Pancakes).toBe(1);
-  for (const ingredient of ["Egg", "Milk", "Flour"])
-    expect((await state()).bag[ingredient]).toBe(0);
-  await click("close");
+  await see("موقد البيت");
+  await click("prepare:0");
+  expect((await state()).pantry.meal1).toBe(1);
   await click("home");
   await click("edit");
   await delay(1600);
   await shot("edit");
-  await p.mouse.move(543, 494);
+  await p.mouse.move(574, 395);
   await p.mouse.down();
-  await p.mouse.move(535, 397, { steps: 8 });
+  await p.mouse.move(570, 348, { steps: 8 });
   await p.mouse.up();
   await click("rotate");
   expect((await state()).items.seat2[1]).toBeLessThan(1);
@@ -128,7 +124,7 @@ test("Sama’s first day", async ({ page: p }) => {
   expect(loaded.z).toBeCloseTo(saved.z, 1);
   expect(errors).toEqual([]);
 });
-test("Home activities, camera and daily tasks", async ({ page: p }) => {
+test("Home activities, camera and sleep", async ({ page: p }) => {
   const errors = [];
   p.on("pageerror", (e) => {
     console.log(e.message);
@@ -142,7 +138,7 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
       .first()
       .click({ timeout: 10000 });
   const go = async (id) => {
-    await click("map");
+    await click("local");
     await click("go:" + id);
   };
   const shot = (name) =>
@@ -159,16 +155,25 @@ test("Home activities, camera and daily tasks", async ({ page: p }) => {
     .poll(async () => (await state()).bag.Shell, { timeout: 12000 })
     .toBe(1);
   await click("bag");
+  await click("bag:2");
+  await click("sellFood:Shell");
   await click("sell:Shell");
   await click("close");
-  await click("shop");
+  await click("bag");
+  await click("bag:2");
+  await click("ingredients");
   await click("buy:Milk");
+  await click("close");
+  await click("map");
+  await click("travel:home");
+  await click("home");
   await click("furniture");
   await click("furn:fern");
   await click("apply");
   expect((await state()).items.fern).toBeTruthy();
   await p.waitForTimeout(800);
-  await p.mouse.click(494, 416);
+  await click("finish");
+  await go("seat2");
   await expect(p.locator("#prompt")).toContainText("انهضي", {
     timeout: 5000,
   });

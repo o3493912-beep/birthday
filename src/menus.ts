@@ -1,9 +1,9 @@
-import { s, prices, stock, jobs, level, milestones, problem } from "./state";
+import { s, prices, stock, level, milestones, problem } from "./state";
 import { modal, button as btn, row } from "./ui";
 import { num, coins, item, places, type Place } from "./arabic";
 import { movable } from "./home";
 import type { Area } from "./world";
-import { tasks, meals, nutrition } from "./daily";
+
 import { pic, destination } from "./cards";
 import { dishArt } from "./kitchen";
 import { audioError } from "./audio";
@@ -35,125 +35,152 @@ export const costs: Record<Place, number> = {
 };
 const available = () => "<em>رصيدكِ الآن " + coins(s.money) + "</em>";
 export function fridge() {
-  modal(
-    "الثلاجة",
-    "bag",
-    Object.entries(s.fridge)
-      .map(([k, n]) =>
-        row(item(k) + " × " + num(n), btn("take:" + k, "خذي واحدة", n < 1)),
+  foodPanel();
+}
+import { foodPanel } from "./meals";
+const category = (k: string) =>
+  stock[k] && k.includes(" ")
+    ? 1
+    : [
+          "Carrot",
+          "Tomato",
+          "Strawberry",
+          "Tulip",
+          "Rose",
+          "Sunflower",
+          "Bouquet",
+        ].includes(k)
+      ? 0
+      : 2;
+function grid(tabs: string[], tab: number, key: string, html: string) {
+  return (
+    '<div class="catalogue"><aside>' +
+    tabs
+      .map((name, i) =>
+        btn(key + ":" + i, name, i === tab).replace(
+          'class="action"',
+          'class="action ' + (i === tab ? "chosen" : "") + '"',
+        ),
       )
       .join("") +
-      btn("shop", "شراء مكوّنات") +
-      btn("snack", "🥣 حضّري عصيدة الشوفان"),
+    '</aside><section class="tiles">' +
+    (html || "<p>لا توجد أغراض هنا بعد.</p>") +
+    "</section></div>"
   );
 }
-export function bag() {
+function tile(img: string, name: string, action: string) {
+  return (
+    '<section class="tile"><i>' +
+    img +
+    "</i><b>" +
+    name +
+    "</b>" +
+    action +
+    "</section>"
+  );
+}
+export function bag(tab = 0) {
+  const goods = Object.keys(s.bag)
+    .filter((k) => s.bag[k] && category(k) === tab)
+    .map((k) =>
+      tile(
+        dishArt(k) || pic(k),
+        item(k) + " × " + s.bag[k],
+        prices[k] ? btn("sellFood:" + k, "بيع · " + coins(prices[k])) : "",
+      ),
+    )
+    .join("");
   modal(
     "حقيبتي",
     "bag",
     available() +
-      " · 💎 " +
+      " 💎 " +
       s.crystals +
-      btn("snack", "🥣 حضّري عصيدة الشوفان") +
-      btn("recipes", "📖 دفتر الوصفات") +
-      '<section class="goods">' +
-      Object.keys(s.bag)
-        .filter((k) => s.bag[k])
-        .map((k) => {
-          const food = meals(k);
-          return (
-            '<section class="good"><i>' +
-            (dishArt(k) || pic(k)) +
-            "</i><strong>" +
-            item(k) +
-            " × " +
-            s.bag[k] +
-            "</strong>" +
-            (food ? btn("meal:" + k, "تناول · +" + nutrition(k)) : "") +
-            (prices[k]
-              ? btn(
-                  (food ? "sellFood:" : "sell:") + k,
-                  "بيع · " + coins(prices[k]),
-                )
-              : food
-                ? ""
-                : btn("shop", "المزيد")) +
-            "</section>"
-          );
-        })
-        .join("") +
-      "</section>" +
-      (!Object.values(s.bag).some(Boolean)
-        ? "<p>افتحي البريد للحصول على هدية البداية.</p>"
-        : ""),
+      " · 💧 " +
+      (s.garden.water || 0) +
+      "/" +
+      (s.garden.bucket ? 4 : 2) +
+      grid(["🍓 المحصول", "🌱 البذور", "🧺 المؤونة"], tab, "bag", goods) +
+      btn(
+        tab === 2 ? "ingredients" : "shop",
+        tab === 2 ? "🧺 المكوّنات" : "🌱 شراء بذور",
+      ) +
+      btn("farmTrip", "🐑 رعاية الحيوانات"),
   );
 }
-export function shop() {
-  modal(
-    "سوق القرية",
-    "shop",
-    available() +
-      btn("travel:boutique", "دار الأزياء") +
-      btn("travel:decor", "معرض الأثاث") +
-      btn("furniture", "الأثاث والزينة") +
-      "<p>البذور والأزهار</p>" +
-      listing(true) +
-      "<p>مكوّنات المطبخ</p>" +
-      listing(false),
-  );
-}
-function listing(seeds: boolean) {
-  return Object.entries(stock)
-    .filter(([k]) => k.includes(" ") === seeds)
+export function shop(tab = 0) {
+  const list = Object.entries(stock)
+    .filter(([k]) => Number(!k.includes(" ")) === tab)
     .map(([k, n]) =>
-      row(
-        pic(k) +
-          " " +
-          item(k) +
-          "<br><small>معكِ " +
-          num(s.bag[k] || 0) +
-          "</small>",
-        btn("buy:" + k, "شراء · " + coins(n), s.money < n),
+      tile(
+        pic(k),
+        item(k) + " × " + (s.bag[k] || 0),
+        btn("buy:" + k, coins(n), s.money < n) +
+          (s.fridge[k] ? btn("take:" + k, "من البيت × " + s.fridge[k]) : ""),
       ),
     )
     .join("");
-}
-export function furniture() {
-  const owned = s.place === "annex" ? s.annex : s.items;
   modal(
-    "الأثاث والزينة",
+    "المؤونة",
+    "shop",
+    available() +
+      grid(["🌱 بذور", "🥚 مكوّنات"], tab, "shop", list) +
+      (tab ? btn("bag:2", "حقيبتي") : ""),
+  );
+}
+export function furniture(tab = 0) {
+  const room = s.place === "annex" ? s.annex : s.items;
+  const html = Object.entries(furnishings)
+    .map(([id, cost]) => {
+      const stored = s.storage[s.place + id];
+      if (
+        (tab === 0 && (room[id] || stored)) ||
+        (tab === 1 && !room[id] && !stored)
+      )
+        return "";
+      return tile(
+        pic(id),
+        movable[id][0],
+        room[id]
+          ? btn("select:" + id, "📍 في الغرفة")
+          : btn(
+              "furn:" + id,
+              stored ? "إعادة وضع" : coins(cost),
+              !stored && s.money < cost,
+            ),
+      );
+    })
+    .join("");
+  modal(
+    "أثاث البيت",
     "home",
     available() +
-      '<section class="goods">' +
-      Object.entries(furnishings)
-        .sort(([a], [b]) => Number(!!owned[a]) - Number(!!owned[b]))
-        .map(([id, cost]) => {
-          const have = !!owned[id];
-          return (
-            '<section class="good"><i>' +
-            pic(id) +
-            "</i><strong>" +
-            movable[id][0] +
-            "</strong>" +
-            btn(
-              "furn:" + id,
-              have ? "✓ في الغرفة" : "معاينة · " + coins(cost),
-              have || s.money < cost,
-            ) +
-            "</section>"
-          );
-        })
-        .join("") +
-      "</section>" +
-      btn("edit", "ترتيب البيت") +
-      btn("garden:menu", "زينة الحديقة"),
+      grid(["🛒 الأثاث", "📦 ممتلكاتي"], tab, "furniture", html) +
+      btn("edit", "🎨 ترتيب الغرفة"),
   );
+}
+export const needs: Partial<Record<Place, [string, number, string]>> = {
+  cafe: ["produce", 1, "اجمعي منتجاً من المزرعة"],
+  dessert: ["drinks", 2, "قدّمي طلبين بالمقهى"],
+  studio: ["care", 2, "اعتني بالحيوانين يومين"],
+  craft: ["harvest", 2, "احصدي حوضين"],
+  annex: ["care", 1, "اعتني بالحيوانين ليوم"],
+  orchard: ["harvest", 1, "احصدي حوضاً"],
+};
+export function requirement(k: Place) {
+  const gate = needs[k];
+  return gate && (s.done[gate[0]] || 0) < gate[1]
+    ? gate[2] + " (" + (s.done[gate[0]] || 0) + "/" + gate[1] + ")"
+    : "";
 }
 export function profile() {
   modal(
     "سما",
     "face",
-    btn("styleShop", "خزانة سما") +
+    '<div class="tiles">' +
+      btn("styleShop", "<i>👗</i>خزانة سما") +
+      btn("rewards", "<i>💎</i>متجر الجواهر · " + s.crystals) +
+      "</div>" +
       row("المستوى " + num(level()), num(s.xp % 25) + " من 25 نقطة خبرة") +
       row("الأيام في القرية", num(s.day)) +
       row("⚡ الطاقة", Math.ceil(s.energy) + " / 100") +
@@ -161,13 +188,15 @@ export function profile() {
         "🍴 الشبع",
         Math.ceil(s.hunger) +
           " / 100 · " +
-          (s.hunger <= 15 ? "جائعة جدًا" : s.hunger < 45 ? "جائعة" : "شبعانة"),
+          (s.hunger <= 15 ? "جائعة جدًا" : s.hunger < 40 ? "جائعة" : "شبعانة"),
       ) +
-      btn("rewards", "💎 المكافآت · " + s.crystals) +
-      "<p>🏆 إنجازاتي</p>" +
+      "<p>🏆 إنجازاتي</p><div class=tiles>" +
       milestones
         .map(([k, title, pay, ready]) =>
-          row(
+          tile(
+            ["🌱", "🍲", "☕", "🍩", "🏘️", "🛋️", "🐑"][
+              milestones.findIndex((m) => m[0] === k)
+            ],
             title +
               ("<br><small>" +
                 (
@@ -178,7 +207,7 @@ export function profile() {
                     dessert: "بيعي حلوى في المحلّ",
                     village: "افتتحي المقهى ومحلّ الحلويات",
                     house: "اشتري قطعتين من الأثاث",
-                    goals: "أنهي مهام البداية",
+                    goals: "اعتني بالحيوانين ثلاثة أيام",
                   } as Record<string, string>
                 )[k] +
                 "</small>"),
@@ -192,67 +221,45 @@ export function profile() {
           ),
         )
         .join("") +
-      btn("journal", "مهامي"),
+      "</div>" +
+      btn("map", "🗺️ الخريطة"),
   );
 }
 export function rewards() {
   modal(
-    "مكافآت اليوم",
-    "journal",
-    available() +
-      " · 💎 " +
+    "جواهر المزرعة",
+    "face",
+    "<p>💎 " +
       s.crystals +
-      tasks()
-        .map((g) =>
-          row(
-            g.icon + " " + g.title,
-            btn(
-              "daily:" + g.id,
-              g.claimed ? "✓ استلمتِها" : "💎 1 · " + coins(6),
-              !g.complete || g.claimed,
-            ),
-          ),
-        )
-        .join("") +
-      btn("exchange", "استبدال 3 💎 مقابل " + coins(24), s.crystals < 3) +
-      "<p>تُضاف المكافآت المكتسبة تلقائيًا عند النوم.</p>",
-  );
-}
-export function journal() {
-  modal(
-    "مهام سما",
-    "journal",
-    '<section class="dailyGrid">' +
-      tasks()
-        .map((g) =>
-          row(
-            g.icon +
-              " " +
-              g.title +
-              '<progress max="' +
-              g.total +
-              '" value="' +
-              g.count +
-              '"></progress>',
-            g.complete ? "✓" : g.count + "/" + g.total,
-          ),
-        )
-        .join("") +
-      "</section>" +
-      btn("rewards", "🎁 المكافآت") +
-      btn("profile", "🏆 الإنجازات") +
-      "<p>بداية جديدة</p>" +
-      jobs
-        .map(([key, name, n, pay]) =>
-          row(
-            name,
-            (s.done[key] || 0) >= n
-              ? "<em>✓ تمّت</em>"
-              : num(s.done[key] || 0) + " من " + num(n) + " · " + coins(pay),
-          ),
-        )
-        .join("") +
-      btn("recipes", "دفتر الوصفات"),
+      ' · جوهرة لكل يومين من رعاية الحيوانين، وأخرى لكل 5 طلبات ناجحة.</p><div class="tiles">' +
+      tile(
+        "🌱",
+        "تربة خصبة · حصاد إضافي",
+        btn(
+          "rare:soil",
+          s.garden.soil ? "✓ ملككِ" : "💎 2",
+          !!s.garden.soil || s.crystals < 2,
+        ),
+      ) +
+      tile(
+        "💧",
+        "دلو كبير · 4 حصص",
+        btn(
+          "rare:bucket",
+          s.garden.bucket ? "✓ ملككِ" : "💎 3",
+          !!s.garden.bucket || s.crystals < 3,
+        ),
+      ) +
+      tile(
+        "✨",
+        "إكرامية +5 لكل طلب",
+        btn(
+          "rare:tips",
+          s.garden.tips ? "✓ ملككِ" : "💎 5",
+          !!s.garden.tips || s.crystals < 5,
+        ),
+      ) +
+      "</div>",
   );
 }
 export function map(area: Area) {
@@ -262,8 +269,7 @@ export function map(area: Area) {
       "garden",
       "cafe",
       "dessert",
-      "boutique",
-      "decor",
+
       "annex",
       "orchard",
       "studio",
@@ -282,31 +288,22 @@ export function map(area: Area) {
           "</strong><small>" +
           detail +
           "</small><b>" +
-          (here ? "📍 هنا" : owned ? "زيارة ←" : "🔒 " + coins(costs[k])) +
+          (here
+            ? "📍 هنا"
+            : owned
+              ? "زيارة ←"
+              : "🔒 " +
+                (requirement(k) ? requirement(k) + " · " : "") +
+                coins(costs[k])) +
           "</b>",
-        here || (!owned && s.money < costs[k]),
+        here,
       );
     })
     .join("");
   modal(
     "خريطة القرية",
     "map",
-    available() +
-      '<section class="town">' +
-      list +
-      "</section>" +
-      "<p>وجهات قريبة</p>" +
-      area.things
-        .filter((o) => !/^table\d/.test(o.id) && o.id !== "barista")
-        .map((o) =>
-          row(
-            o.id.startsWith("plot")
-              ? "حوض " + num(1 + Number(o.id.slice(4))) + " · " + o.name
-              : o.name,
-            btn("go:" + o.id, "اذهبي"),
-          ),
-        )
-        .join(""),
+    available() + '<section class="town">' + list + "</section>",
   );
 }
 function slider(id: "music" | "effects", title: string) {
@@ -344,7 +341,7 @@ export function help() {
   modal(
     "كيف ألعب؟",
     "journal",
-    "<p>اسحبي عصا التحكّم للمشي ومدّيها للحافة للركض. المسِي الأرض أو أيّ غرض لتتوجّه سما إليه.</p><p>اسحبي المشهد لتدوير الكاميرا. باعدي بين إصبعين للتقريب، وقرّبيهما للتبعيد.</p><p>ابدئي بصندوق البريد الأحمر. نظّفي حوضًا ثم ازرعي البذور واسقيها. بيعي المحصول من الحقيبة.</p><p>زوري السوق لجلب المكوّنات والأثاث، وافتحي الخريطة لزيارة الأماكن أو افتتاح مشروعك. المسِي صورة سما لاستلام مكافآت الإنجازات.</p><p>على الحاسوب استخدمي الأسهم للمشي، ومفتاح التبديل للركض، وعجلة الفأرة للتقريب.</p>" +
+    "<p>اسحبي عصا التحكّم للمشي ومدّيها للحافة للركض. المسِي الأرض أو أيّ غرض لتتوجّه سما إليه.</p><p>اسحبي المشهد لتدوير الكاميرا. باعدي بين إصبعين للتقريب، وقرّبيهما للتبعيد.</p><p>ابدئي بصندوق البريد الأحمر. نظّفي حوضًا ثم ازرعي البذور واسقيها. بيعي المحصول من الحقيبة.</p><p>أطعمي الحيوانات من المحصول واسقيها من النافورة. اختاري التزيين داخل البيت لشراء الأثاث، وافتحي الخريطة لزيارة الأماكن أو افتتاح مشروعك. المسِي صورة سما لاستلام مكافآت الإنجازات.</p><p>على الحاسوب استخدمي الأسهم للمشي، ومفتاح التبديل للركض، وعجلة الفأرة للتقريب.</p>" +
       btn("close", "هيا نلعب"),
   );
 }

@@ -1,5 +1,6 @@
 export const num = (n: string | number) => String(n);
 const labels: Record<string, string> = {
+  Wool: "صوف قطنة",
   Carrot: "جزر",
   "Carrot seed": "بذور الجزر",
   Cupcake: "كب كيك",
@@ -39,7 +40,7 @@ export const coins = (n: number) => `\u2066${n} Coins\u2069`;
 export const places = {
   boutique: "دار الأزياء",
   decor: "معرض الأثاث",
-  annex: "غرفة الهوايات",
+  annex: "استوديو الموسيقى",
   orchard: "بستان الزهور",
   craft: "مشغل الهدايا",
   studio: "مرسم الأقمشة",

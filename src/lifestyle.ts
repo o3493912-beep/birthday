@@ -35,7 +35,10 @@ export function fitting(key: string, preview: (look: typeof s.look) => void) {
   const code = part + i,
     paid = !i || !price || s.owned[code];
   if (action === "wear") {
+    const woven = ["fabric", "pattern"].includes(part);
+    if (!paid && woven && (s.place !== "studio" || !s.bag.Wool)) return;
     if (!paid && !spend(price)) return;
+    if (!paid && woven) give("Wool", -1);
     if (part === "pattern" || part === "fabric") s.look.cut = 0;
     s.look[part] = i;
     s.owned[code] = 1;
@@ -65,7 +68,10 @@ export function fitting(key: string, preview: (look: typeof s.look) => void) {
     )
     .join("");
   const forSale =
-    store && price > 0 && names.some((_, j) => j > 0 && !s.owned[part + j]);
+    store &&
+    (s.place === "studio" || !["fabric", "pattern"].includes(part)) &&
+    price > 0 &&
+    names.some((_, j) => j > 0 && !s.owned[part + j]);
   const cards = names
     .map((name, j) => {
       const have = !j || !price || !!s.owned[part + j];
@@ -94,14 +100,20 @@ export function fitting(key: string, preview: (look: typeof s.look) => void) {
       "</section><footer>" +
       btn(
         (store ? "collection:" : "catalog:") + part,
-        store ? "خزانتي" : "المتجر",
+        store ? "👗 خزانتي" : "🛍️ المتجر",
       ) +
       (forSale && paid
         ? '<strong class="choose">اختاري قطعة لتجربتها</strong>'
         : btn(
             part === "dress" ? "dress:" + i : "wear:" + part + ":" + i,
-            paid ? "ارتداء" : "شراء وارتداء · " + coins(price),
-            !paid && s.money < price,
+            paid
+              ? "ارتداء"
+              : "شراء وارتداء · " +
+                  coins(price) +
+                  (["fabric", "pattern"].includes(part) ? " + 🧶 1" : ""),
+            !paid &&
+              (s.money < price ||
+                (["fabric", "pattern"].includes(part) && !s.bag.Wool)),
           )) +
       btn("close", "إلغاء") +
       "</footer></section>",
@@ -163,6 +175,14 @@ export function workshop(
   const k = "work" + i,
     flower = flowers[i],
     price = 19 + i * 3;
+  if (s.daily[k]) {
+    modal(
+      crafts[i],
+      "shop",
+      gift(i, 3) + "<p>سلّمتِ طلب اليوم، يعود الزبون غداً.</p>",
+    );
+    return;
+  }
   let stage = s.business[k] || 0;
   if (advance) {
     if (!stage) {
@@ -173,6 +193,7 @@ export function workshop(
     act("reach");
     fx(stage ? "place" : "reward");
     if (!stage) {
+      s.daily[k] = 1;
       earn(price);
       closeMenu();
       toast("+" + coins(price));

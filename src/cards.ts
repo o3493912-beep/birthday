@@ -1,5 +1,12 @@
 import type { Place } from "./arabic";
 const pics: Record<string, string> = {
+  Wool: "🧶",
+  "Berry seed": "🌱🍓",
+  "Carrot seed": "🌱🥕",
+  "Tomato seed": "🌱🍅",
+  "Rose cutting": "🌱🌹",
+  "Tulip bulb": "🌱🌷",
+  "Sunflower seed": "🌱🌻",
   Milk: "🥛",
   Egg: "🥚",
   Flour: "🌾",
@@ -85,14 +92,14 @@ export function swatch(part: string, i: number) {
 const towns: Record<Place, [string, string, string, string]> = {
   home: ["#dd685a", "#ffdda3", "🏠", "الراحة والطهي"],
   garden: ["#75ad60", "#ffdf8d", "🌱", "زراعة وحصاد"],
-  orchard: ["#579d77", "#eac4cc", "🌻", "قطف يومي"],
+  orchard: ["#579d77", "#eac4cc", "🌻", "زهور للهدايا"],
   boutique: ["#cf6293", "#ffdeed", "👗", "تجربة وشراء"],
   decor: ["#d5904c", "#ffe5b8", "🛋️", "تأثيث المنزل"],
-  studio: ["#916bb9", "#f3d9fe", "🧵", "نسيج وتطريز"],
-  craft: ["#ba705b", "#ffdeaa", "🎁", "صنع هدايا"],
+  studio: ["#916bb9", "#f3d9fe", "🧵", "صوف إلى أزياء"],
+  craft: ["#ba705b", "#ffdeaa", "🎁", "طلبات زهور يومية"],
   cafe: ["#319486", "#ffdeae", "☕", "تحضير وبيع"],
   dessert: ["#ec7491", "#ffeacc", "🧁", "خبز وتزيين"],
-  annex: ["#627abc", "#f5dcae", "🎨", "أثاث وتنسيق الزهور"],
+  annex: ["#627abc", "#f5dcae", "🎨", "تدريب على الإيقاع"],
 };
 function facade(k: Place, c: string) {
   const awning = Array.from(

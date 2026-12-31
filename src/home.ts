@@ -109,6 +109,8 @@ export function home(
 ) {
   const a = area(),
     p = a.root;
+  const big = (a.expanded = place === "home"),
+    extra = big ? 2.5 : 0;
   const fabric = [pink, "#6caedd", "#b281df"][style],
     wall = ["#ffe6ae", "#cbe6d2", "#f9c5bf"][
       tone ? tone - 1 : (style + paper) % 3
@@ -117,8 +119,8 @@ export function home(
   box(lawn, "#95c75c", 0, -0.578, 0, 42, 0.06, 42);
   for (let j = 0; j < 92; j++) {
     const a = j * 2.4,
-      x = Math.sin(a) * 7.4,
-      z = Math.cos(a) * 6.15;
+      x = Math.sin(a) * (big ? 10 : 7.4),
+      z = Math.cos(a) * (big ? 8 : 6.15) + (big ? 1.5 : 0);
     ball(
       lawn,
       j % 2 ? "#83bc42" : "#67a641",
@@ -155,11 +157,11 @@ export function home(
         -PI / 2;
     }
   } else
-    for (let j = 0; j < 16; j++)
-      for (let i = -2; i <= 2; i++) {
+    for (let j = 0; j < (big ? 22 : 16); j++)
+      for (let i = -3; i <= 4; i++) {
         const x = i * 2.8 - (j % 2) * 1.4,
-          l = Math.max(-5.65, x - 1.4),
-          r = Math.min(5.65, x + 1.4);
+          l = Math.max(-5.65 - extra, x - 1.4),
+          r = Math.min(5.65 + extra, x + 1.4);
         if (r > l)
           box(
             floor,
@@ -177,7 +179,17 @@ export function home(
             0.012,
           );
       }
-  box(floor, wood, 0, -0.314, 0, 11.45, 0.38, 8.23, 0.069);
+  box(
+    floor,
+    wood,
+    0,
+    -0.314,
+    big ? 1.5 : 0,
+    11.45 + 2 * extra,
+    0.38,
+    big ? 11.23 : 8.23,
+    0.069,
+  );
   if (place !== "orchard" && place !== "annex")
     for (const [x, z, r, c] of [
       [-2.6, 1.61, 1.956, "#e47852"],
@@ -227,8 +239,13 @@ export function home(
   }
   bake(wallArt);
   const walls = [0, 1, 2, 3].map((i) => {
-    const w = i % 2 ? 8.1 : 11.34,
-      g = group(p, [-0, 5.6, 0, -5.6][i], 0, [-4, 0, 4, 0][i]);
+    const w = i % 2 ? (big ? 11.1 : 8.1) : 11.34 + 2 * extra,
+      g = group(
+        p,
+        [0, 5.6 + extra, 0, -5.6 - extra][i],
+        0,
+        big ? [-4, 1.5, 7, 1.5][i] : [-4, 0, 4, 0][i],
+      );
     g.rotation.y = (-i * PI) / 2;
     if (place === "orchard") {
       for (let j = -5; j <= 5; j++)
@@ -300,7 +317,7 @@ export function home(
     if (i === 0) g.attach(wallArt);
     return g;
   });
-  const exit = group(p, 0, 0, 3.621);
+  const exit = group(p, 0, 0, big ? 6.621 : 3.621);
   box(exit, "#bc7944", 0, 0.155, 0.388, 2.164, 0.326, 0.145, 0.047);
   for (const side of [-1, 1]) {
     rod(exit, oak, side * 1.041, 0.37, 0.38, 0.066, 0.733);
@@ -310,7 +327,7 @@ export function home(
   for (let i = -1; i <= 1; i++)
     daisy(exit, i * 0.516, 0.078, 0, cream, 0.164).rotation.x = -PI / 2;
   bake(exit);
-  add(a, exit, "exit", "الخروج إلى الحديقة", 0, 3.67, 0, 0, 1.38);
+  add(a, exit, "exit", "الخروج إلى الحديقة", 0, big ? 6.67 : 3.67, 0, 0, 1.38);
   if (place === "home") {
     const fridge = group(p, 0.898, 0, -3.329);
     box(fridge, mint, 0, 1.235, -0.14, 1.24, 2.464, 0.847, 0.109);
@@ -403,7 +420,30 @@ export function home(
     pot(kitchen, 0.879, 1.23, 0);
     cabinet(kitchen, -1.95, 2.682, -0.251, 1.33, 0.882, 0.526, cream);
     bake(kitchen);
+    for (let i = 0; i < 5; i++) {
+      const dish = group(kitchen, -0.31, 1.28 + i * 0.045, 0.14);
+      dish.name = "dirty" + i;
+      rod(dish, cream, 0, 0, 0, 0.305, 0.043, 0.25);
+      ring(dish, "#5fa5b9", 0, 0.022, 0, 0.27, 0.014);
+      ball(dish, "#b46039", 0.08, 0.023, 0.084, 0.112, 0.012, 0.046);
+      bake(dish);
+    }
     add(a, kitchen, "sink", "حوض الجلي", 4.093, -3.382, 2.744, 1.202);
+  } else if (place === "annex") {
+    const piano = group(p, 1, 0, -3);
+    box(piano, "#79404a", 0, 0.83, 0, 2.55, 1.66, 1.04, 0.09);
+    box(piano, wood, 0, 1.72, 0, 2.68, 0.14, 1.17, 0.05);
+    box(piano, "#522a39", 0, 0.86, 0.61, 2.55, 0.22, 0.55);
+    for (let i = 0; i < 15; i++) {
+      box(piano, cream, (i - 7) * 0.153, 1, 0.68, 0.145, 0.09, 0.47, 0.012);
+      if (i % 7 !== 2 && i % 7 !== 6)
+        box(piano, dark, (i - 6.5) * 0.153, 1.08, 0.54, 0.096, 0.089, 0.27);
+    }
+    for (const d of [-1, 1])
+      box(piano, gold, d * 0.65, 1.4, 0.53, 0.91, 0.04, 0.07);
+    daisy(piano, 0, 1.4, 0.55, gold, 0.14);
+    bake(piano);
+    add(a, piano, "piano", "🎹 تدريب الإيقاع", 1, -3, 2.62, 1.8);
   } else displays(a, place);
   for (const [id, [x, z, rot]] of Object.entries(items)) {
     const [name, w, d] = movable[id],

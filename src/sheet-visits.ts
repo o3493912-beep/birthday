@@ -370,6 +370,8 @@ export function sheetReader() {
         }
         return { token: result.token, trusted, expires: result.expires };
       }
+      if (action === "remove")
+        return post({ action, token, id: (data as { id: string }).id });
       const result = await post({ action, token }, action === "logout");
       if (action === "logout") return result;
       const reader = key,
@@ -421,6 +423,7 @@ export function sheetReader() {
           const stale = now - v.seen > 135000;
           const seen = new Date(v.seen).toISOString();
           return {
+            id: row.id,
             type: v.type,
             model: v.model,
             os: v.os,

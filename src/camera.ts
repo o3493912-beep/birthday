@@ -39,7 +39,10 @@ export class Follow {
     this.elevation = clamp(this.elevation, 0.21, 1.22);
     this.zoom = clamp(this.zoom, 3.6, 12.8);
     this.yaw = damp(this.yaw, this.angle, 14, dt);
-    this.center.lerp(editing ? new T.Vector3() : pos, 1 - Math.exp(-dt * 9));
+    this.center.lerp(
+      editing ? new T.Vector3(0, 0, a.expanded ? 1.5 : 0) : pos,
+      1 - Math.exp(-dt * 9),
+    );
     this.center.y = editing ? 0 : fitting ? 0.97 : 1.17;
     if (fitting) {
       const side = innerHeight <= 540 && innerWidth > innerHeight;
@@ -111,7 +114,9 @@ export class Follow {
       editing
         ? wallPreview
           ? Math.max(10, 8 / camera.aspect)
-          : Math.max(13.1, 15 / camera.aspect)
+          : a.expanded
+            ? Math.max(18.5, 21.5 / camera.aspect)
+            : Math.max(13.1, 15 / camera.aspect)
         : fitting
           ? 5.7
           : this.zoom *

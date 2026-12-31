@@ -17,7 +17,6 @@ import {
   spend,
   stock,
   prices,
-  jobs,
 } from "./state";
 import { plot, gardenAction, dispose, refreshPlots } from "./plots";
 import {
@@ -45,11 +44,15 @@ import { coins, num, item, places, type Place } from "./arabic";
 import { fx, setVolume } from "./audio";
 import { stick } from "./controller";
 import { makeRoutine } from "./routine";
-import { letter, claimDaily, meals } from "./daily";
+import { letter } from "./daily";
 import { chooser, currentDesign, purchase, type Draft } from "./design";
 import { rewards } from "./menus";
 import "./life.css";
-import {initTracking,activity,finishTracking} from "./backend/monitor"
+import "./refresh.css";
+import { pasture, care, farmPanel } from "./farm";
+import { localMenu, music } from "./places";
+import { foodPanel, purchaseMeal, prepareMeal, stove, period } from "./meals";
+import { initTracking, activity, finishTracking } from "./backend/monitor";
 let draft: Draft | undefined;
 import { problem, milestones } from "./state";
 import {
@@ -58,7 +61,7 @@ import {
   bag,
   furniture,
   profile,
-  journal,
+  requirement,
   settings,
   map,
   costs,
@@ -112,6 +115,7 @@ const yard = garden(),
   walk = new Walker();
 const root = new T.Group(),
   pos = root.position;
+pasture(yard);
 root.add(sama.root);
 attachTray(sama.root);
 scene.add(root);
@@ -136,7 +140,20 @@ function resetCamera() {
   }
 }
 resetCamera();
+// Older saves can place Sama outside a remodelled room or inside new scenery.
+function recoverPosition() {
+  if (free(area, s.inside, pos.x, pos.z)) return;
+  for (const z of s.inside ? [2.38, 3.36, 1.9, 0, -1] : [4.8, 2.12, 8]) {
+    for (const x of [0, 1, -1, 2, -2, 3, -3]) {
+      if (free(area, s.inside, x, z)) {
+        pos.set(x, 0, z);
+        return;
+      }
+    }
+  }
+}
 pos.set(s.x, 0, s.z);
+recoverPosition();
 root.rotation.y = s.facing;
 const canvas = renderer.domElement;
 let editing = false,
@@ -222,7 +239,7 @@ function travel(place: Place) {
     0,
     inside ? (place === "cafe" || place === "dessert" ? 1.92 : 2.379) : 2.12,
   );
-  if (!free(area, inside, pos.x, pos.z)) pos.set(0, 0, 3.36);
+  recoverPosition();
   root.rotation.y = inside ? Math.PI : 0;
   face = undefined;
   near = undefined;
@@ -232,6 +249,10 @@ function travel(place: Place) {
   canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 495 });
 }
 function go(o: Thing) {
+  if (!o) {
+    toast("هذا الغرض غير موجود في الغرفة");
+    return;
+  }
   if (s.place === "cafe" && o.id === "machine") o = find("barista");
   stop();
   closeMenu();
@@ -247,9 +268,9 @@ function go(o: Thing) {
   walk.path = path;
   walk.target = o;
 }
-function interact(o:Thing){
- performInteraction(o)
- activity("visit:"+o.id)
+function interact(o: Thing) {
+  performInteraction(o);
+  activity("visit:" + o.id);
 }
 function performInteraction(o: Thing) {
   stop();
@@ -316,7 +337,9 @@ function performInteraction(o: Thing) {
         "</b></section>" +
         btn("close", "احتفظي بالرسالة"),
     );
-  } else if (id === "pond") {
+  } else if (["hen", "lamb", "spring"].includes(id)) farmPanel(id);
+  else if (id === "piano") music("piano");
+  else if (id === "pond") {
     if (!s.daily.shell) {
       s.daily.shell = 1;
       give("Shell");
@@ -329,23 +352,19 @@ function performInteraction(o: Thing) {
     fx("fridge");
     if (!s.done.food) reward("food", "اكتشفتِ مؤونة البيت");
     fridge();
-  } else if (id === "table" && s.place === "annex")
-    modal(
-      "مشغل الزهور",
-      "home",
-      flowers.map((f, i) => btn("arrange:" + i, "💐 " + item(f))).join("") +
-        btn("recipes", "الوصفات"),
-    );
-  else if (id === "table") bag();
-  else if (id === "oven") recipes();
+  } else if (id === "table") {
+    if (s.place === "home") go(find("fridge"));
+    else localMenu();
+  } else if (id === "oven") stove();
   else if (id === "sink") {
-    if (!s.daily.wash) {
-      s.daily.wash = 1;
-      earn(4);
-      act("pick");
+    if (s.dirty) {
+      s.dirty = 0;
+      record("wash");
+      s.xp += 1;
+      act("water", 1.4);
       fx("water");
-      toast("صحون نظيفة! ربحتِ 4 Coins");
-    } else toast("الصحون نظيفة ولامعة.");
+      routine.say("صاروا يلمعوا!");
+    } else routine.say("الحوض نظيف");
   } else if (id === "closet") {
     fx("door");
     fitting("closet:dress", preview);
@@ -356,7 +375,7 @@ function performInteraction(o: Thing) {
     modal(
       "نوم هنيء",
       "moon",
-      "<p>هل تودّين النوم حتى الثامنة صباحًا؟ تنتظركِ مهام جديدة وحليب طازج.</p>" +
+      "<p>النوم حتى الثامنة صباحاً · تحتاجين شبع 25 على الأقل. ينقص الشبع 8 أثناء النوم.</p>" +
         btn("sleep", "نامي حتى الصباح") +
         btn("close", "ابقَي مستيقظة"),
     );
@@ -372,7 +391,7 @@ function performInteraction(o: Thing) {
     face = o.node.rotation.y;
     fx("sit");
     act("sit", Infinity);
-  } else if (id === "shelf") recipes();
+  } else if (id === "shelf") localMenu();
   else if (id === "clock")
     modal(
       "ساعة البندول",
@@ -392,9 +411,8 @@ function performInteraction(o: Thing) {
   persist();
 }
 function recipes() {
-  book(
-    s.place === "dessert" || (s.place === "home" && close(find("oven"), pos)),
-  );
+  if (s.place === "dessert") book(true);
+  else localMenu();
 }
 function cancelPreview() {
   if (draft) {
@@ -403,10 +421,15 @@ function cancelPreview() {
     rebuild();
   }
 }
-function menu(key:string){
- const kind=key==="apply"&&draft?"apply:"+draft.kind+(draft.kind==="furn"?":"+draft.id:""):key==="sellConfirm"?"resell:"+selected:key
- performMenu(key)
- activity(kind,/^(cook:(mix|add:|recipe:)|order:|meal:)/.test(key))
+function menu(key: string) {
+  const kind =
+    key === "apply" && draft
+      ? "apply:" + draft.kind + (draft.kind === "furn" ? ":" + draft.id : "")
+      : key === "sellConfirm"
+        ? "resell:" + selected
+        : key;
+  performMenu(key);
+  activity(kind, /^(cook:(mix|add:|recipe:)|order:|meal:)/.test(key));
 }
 function performMenu(key: string) {
   if (routine.busy) {
@@ -429,6 +452,7 @@ function performMenu(key: string) {
       "wallTone",
       "sellConfirm",
       "paint",
+      "store",
       "resell",
       "rotate",
       "finish",
@@ -443,20 +467,30 @@ function performMenu(key: string) {
     cancelPreview();
     closeMenu();
   } else if (id === "rewards") rewards();
-  else if (id === "daily") {
-    const msg = claimDaily(arg);
-    if (msg) {
-      fx("reward");
-      toast(msg);
+  else if (id === "local") localMenu();
+  else if (id === "farmTrip") {
+    travel("garden");
+    localMenu();
+  } else if (id === "farm") care(key, act);
+  else if (id === "piano" || id === "note") music(key);
+  else if (id === "rare") {
+    const price = ({ soil: 2, bucket: 3, tips: 5 } as Record<string, number>)[
+      arg
+    ];
+    if (price && !s.garden[arg] && s.crystals >= price) {
+      s.crystals -= price;
+      s.garden[arg] = 1;
+      fx("unlock");
+      rewards();
     }
-    rewards();
-  } else if (id === "exchange" && s.crystals >= 3) {
-    s.crystals -= 3;
-    earn(24);
-    fx("reward");
-    rewards();
-  } else if (id === "meal" && s.bag[arg] && meals(arg)) routine.meal(arg);
-  else if (id === "snack") routine.meal();
+  } else if (id === "fridge") fridge();
+  else if (id === "pantry") foodPanel(true, +arg);
+  else if (id === "foodBuy") purchaseMeal(arg);
+  else if (id === "serveMeal") routine.meal(arg);
+  else if (id === "prepare" && prepareMeal(+arg)) {
+    act("cook", 2);
+    closeMenu();
+  } else if (id === "ingredients") shop(1);
   else if (id === "sellFood" && s.bag[arg] && prices[arg])
     modal(
       "بيع " + item(arg),
@@ -472,16 +506,14 @@ function performMenu(key: string) {
     id === "collection"
   )
     fitting(key, preview);
-  else if (id === "arrange") workshop(+arg, false, act);
   else if (id === "work") workshop(+arg, true, act);
-  else if (id === "shop") shop();
-  else if (id === "bag") bag();
+  else if (id === "shop") shop(+arg || 0);
+  else if (id === "bag") bag(+arg || 0);
   else if (id === "profile") profile();
-  else if (id === "journal") journal();
   else if (id === "recipes") recipes();
   else if (id === "gear") settings();
   else if (id === "help") help();
-  else if (id === "furniture") furniture();
+  else if (id === "furniture") furniture(+arg || 0);
   else if (id === "claim") {
     const goal = milestones.find((m) => m[0] === arg);
     if (goal && goal[3]() && !s.achievements[arg]) {
@@ -499,13 +531,20 @@ function performMenu(key: string) {
     closeMenu();
   } else if (id === "lock") {
     persist();
-    finishTracking();remember("");
+    finishTracking();
+    remember("");
     location.reload();
   } else if (id === "map") map(area);
   else if (id === "go") go(find(arg));
   else if (id === "travel" || id === "unlock") {
     const k = arg as Place;
     if (s.unlocked[k]) travel(k);
+    else if (requirement(k))
+      modal(
+        places[k],
+        "map",
+        "<p>🔒 " + requirement(k) + "</p>" + btn("map", "العودة للخريطة"),
+      );
     else if (id === "unlock" && spend(costs[k])) {
       s.unlocked[k] = true;
       travel(k);
@@ -527,7 +566,7 @@ function performMenu(key: string) {
                   ? "اقطفي ثلاث زهرات كل يوم"
                   : k === "studio"
                     ? "اصبغي فستانكِ وطرّزيه"
-                    : "غرفة جديدة لتأثيثها بحرّية") +
+                    : "تذكّري لحن البيانو يومياً واكسبي جوهرة كل ثلاثة تدريبات") +
           "</p>" +
           btn(
             "unlock:" + k,
@@ -537,12 +576,13 @@ function performMenu(key: string) {
           btn("map", "العودة إلى الخريطة"),
       );
   } else if (id === "sleep") {
+    closeMenu();
     routine.sleep();
   } else if (id === "take" && s.fridge[arg]) {
     give(arg);
     s.fridge[arg]--;
     fx("pick");
-    fridge();
+    shop(1);
   } else if (id === "sell" && s.bag[arg] && prices[arg]) {
     give(arg, -1);
     earn(prices[arg]);
@@ -551,12 +591,12 @@ function performMenu(key: string) {
     bag();
   } else if (id === "buy" && spend(stock[arg])) {
     give(arg);
-    shop();
+    shop(arg.includes(" ") ? 0 : 1);
     fx("pick");
     toast("أضفنا إلى حقيبتكِ " + item(arg));
   } else if (id === "stove") {
-    if (s.place !== "home") travel("home");
-    go(find("oven"));
+    if (s.place === "dessert") book(true);
+    else map(area);
   } else if (id === "bakebook" && s.place === "dessert") book(true);
   else if (id === "garden") {
     if (s.place !== "garden") travel("garden");
@@ -572,19 +612,18 @@ function performMenu(key: string) {
     model(s.look);
     act("cheer");
     closeMenu();
-  } else if (id === "home")
-    modal(
-      "التزيين",
-      "home",
-      "<p>اسحبي القطعة إلى مكان فارغ. المسِيها لتدويرها، أو اختاري ألوانًا جديدة للغرفة.</p>" +
-        btn("edit", "ترتيب البيت") +
-        btn("furniture", "شراء أثاث") +
-        btn("garden:menu", "توسعة الحديقة وتزيينها") +
-        (s.place === "dessert" || s.place === "cafe"
-          ? btn("biz:manage", "تزيين المتجر")
-          : ""),
-    );
-  else if (id === "edit") {
+  } else if (id === "home") {
+    if (domestic()) localMenu(true);
+    else if (s.place === "garden") gardenAction("garden:menu", act, yard);
+    else if (s.place === "cafe" || s.place === "dessert")
+      shopAction("biz:manage", act, rebuild, (id) => go(find(id)));
+  } else if (id === "select" && contents()[arg]) {
+    closeMenu();
+    editing = true;
+    selected = arg;
+    cam.angle = 0;
+    editBar();
+  } else if (id === "edit") {
     if (!domestic()) travel("home");
     closeMenu();
     editing = true;
@@ -608,8 +647,19 @@ function performMenu(key: string) {
     const d = draft;
     draft = undefined;
     if (d.kind === "furn") {
-      if (spend(furnishings[d.id])) contents()[d.id] = d.position;
-      finishEdit();
+      const slot = s.place + d.id;
+      if (!s.storage[slot] && !spend(furnishings[d.id])) {
+        toast("الرصيد غير كافٍ");
+        finishEdit();
+        closeMenu();
+        rebuild();
+        return;
+      }
+      delete s.storage[slot];
+      contents()[d.id] = d.position;
+      editing = true;
+      selected = d.id;
+      editBar();
       toast("وصلت القطعة إلى بيتكِ");
     } else {
       if (d.kind === "paint") s.paints[s.place + selected] = d.index;
@@ -620,6 +670,13 @@ function performMenu(key: string) {
     closeMenu();
     rebuild();
     fx("place");
+  } else if (id === "store" && selected && contents()[selected]) {
+    s.storage[s.place + selected] = 1;
+    delete contents()[selected];
+    selected = drag = "";
+    rebuild();
+    editBar();
+    toast("📦 في ممتلكاتي");
   } else if (id === "resell" && selected) {
     modal(
       "بيع " + movable[selected][0],
@@ -643,10 +700,14 @@ function performMenu(key: string) {
     if (!place(selected, x, z, (r + 1) % 4))
       toast("انقلي القطعة إلى مكان أوسع أولًا.");
     else fx("place");
-  } else if (id === "furn" && !contents()[arg] && s.money >= furnishings[arg]) {
+  } else if (
+    id === "furn" &&
+    !contents()[arg] &&
+    (s.storage[s.place + arg] || s.money >= furnishings[arg])
+  ) {
     if (!domestic()) travel("home");
-    for (let z = 2.87; z > -3.4 && !draft; z -= 0.5)
-      for (let x = 4.51; x > -4.8; x -= 0.5)
+    for (let z = area.expanded ? 5.6 : 2.87; z > -3.4 && !draft; z -= 0.5)
+      for (let x = area.expanded ? 6.85 : 4.51; x > -4.8; x -= 0.5)
         if (place(arg, x, z, 0, true)) {
           draft = purchase(arg, [x, z, 0]);
           editing = true;
@@ -660,6 +721,12 @@ function performMenu(key: string) {
   hud();
   persist();
 }
+const tools = document.createElement("div");
+tools.id = "furnTools";
+tools.hidden = true;
+tools.innerHTML = btn("rotate", "↻ تدوير") + btn("store", "📦 تخزين");
+$("ui").append(tools);
+const projected = new T.Vector3();
 const outline = new T.LineLoop(
   new T.BufferGeometry().setFromPoints(
     [
@@ -682,15 +749,14 @@ function editBar() {
   $("edit").hidden = false;
   $("ui").classList.add("editing");
   $("edit").innerHTML =
-    btn("rotate", "تدوير", !selected) +
     (selected
-      ? btn("paint", "طلاء") +
+      ? btn("paint", "🖌️ طلاء") +
         btn("resell", "بيع · " + coins(Math.floor(furnishings[selected] / 2)))
       : "") +
-    btn("style", "الأقمشة") +
-    btn("wallTone", "لون الحائط") +
-    btn("wallpaper", "الجدران") +
-    btn("floor", "الأرضية") +
+    btn("style", "🧵 الأقمشة") +
+    btn("wallTone", "🎨 لون الحائط") +
+    btn("wallpaper", "🌼 الجدران") +
+    btn("floor", "🪵 الأرضية") +
     btn("finish", "تمّ");
 }
 function finishEdit() {
@@ -706,9 +772,10 @@ function place(id: string, x: number, z: number, r: number, test = false) {
     a = r % 2 ? d : w,
     b = r % 2 ? w : d;
   if (
-    Math.abs(x) + a / 2 > 5.46 ||
-    Math.abs(z) + b / 2 > 3.89 ||
-    (Math.abs(x) < 1.05 + a / 2 && z + b / 2 > 1.92)
+    Math.abs(x) + a / 2 > (area.expanded ? 7.96 : 5.46) ||
+    z - b / 2 < -3.89 ||
+    z + b / 2 > (area.expanded ? 6.89 : 3.89) ||
+    (Math.abs(x) < 1.05 + a / 2 && z + b / 2 > (area.expanded ? 5 : 1.92))
   )
     return false;
   if (
@@ -748,38 +815,44 @@ function stand() {
 }
 // Some touch browsers suppress the compatibility click just after a drag.
 let editTap = 0;
-$("edit").addEventListener(
-  "touchend",
-  (e) => {
-    if (e.cancelable) e.preventDefault();
-  },
-  { passive: false },
-);
-$("edit").addEventListener("pointerup", (e) => {
-  if (e.pointerType !== "touch") return;
-  const target = (e.target as Element).closest<HTMLButtonElement>("button");
-  if (
-    !target ||
-    target.disabled ||
-    !target.matches(":enabled") ||
-    !target.contains(document.elementFromPoint(e.clientX, e.clientY))
-  )
-    return;
-  editTap = performance.now();
-  const action = target.dataset.do!;
-  if (action === "finish")
-    setTimeout(() => {
-      if (editing) menu(action);
-    }, 85);
-  else menu(action);
-});
+for (const bar of [$("edit"), tools]) {
+  bar.addEventListener(
+    "touchend",
+    (e) => {
+      if (e.cancelable) e.preventDefault();
+    },
+    { passive: false },
+  );
+  bar.addEventListener("pointerup", (e) => {
+    if (e.pointerType !== "touch") return;
+    const target = (e.target as Element).closest<HTMLButtonElement>("button");
+    if (
+      !target ||
+      target.disabled ||
+      !target.matches(":enabled") ||
+      !target.contains(document.elementFromPoint(e.clientX, e.clientY))
+    )
+      return;
+    editTap = performance.now();
+    const action = target.dataset.do!;
+    if (action === "finish")
+      setTimeout(() => {
+        if (editing) menu(action);
+      }, 85);
+    else menu(action);
+  });
+}
 $("ui").addEventListener("click", (e) => {
-  if ($("edit").contains(e.target as Node) && performance.now() - editTap < 450)
+  if (
+    ($("edit").contains(e.target as Node) ||
+      tools.contains(e.target as Node)) &&
+    performance.now() - editTap < 450
+  )
     return;
   const el = e.target as HTMLElement,
     key = el.closest<HTMLElement>("[data-do]")?.dataset.do;
   if (key) {
-    fx("click");
+    if (!key.startsWith("note:")) fx("click");
     menu(key);
   } else if (el === $("modal")) menu("close");
 });
@@ -992,7 +1065,10 @@ canvas.onpointerup = (e) => {
     lastY = p.clientY;
     return;
   }
-  if (drag && moved){fx("place");activity("move:"+drag)}
+  if (drag && moved) {
+    fx("place");
+    activity("move:" + drag);
+  }
   down = false;
   drag = "";
   label.hidden = true;
@@ -1055,13 +1131,26 @@ function tick(ms: number) {
   const dt = Math.min(0.1, Math.max(0.001, (ms - last) * 0.001));
   last = ms;
   now += dt;
-  routine.time(dt);
+  const slot = period();
+  if (!document.getElementById("whatsNew")) routine.time(dt);
+  if (
+    slot !== period() &&
+    $("modal").firstElementChild?.getAttribute("aria-label") === "طعام سما"
+  )
+    fridge();
   if (now > until) action = "";
   if (open() || walk.velocity.lengthSq() > 0.001) label.hidden = true;
   const speed =
     open() || editing || sitSpot || (routine.busy && !routine.walking())
       ? 0
-      : walk.update(dt, root, area, s.inside, cam.yaw, interact);
+      : walk.update(
+          dt * (s.hunger < 15 && !routine.busy ? 0.65 : 1),
+          root,
+          area,
+          s.inside,
+          cam.yaw,
+          interact,
+        );
   if (speed > 0.1) {
     stride += speed * dt;
     if (stride > 0.827) {
@@ -1100,9 +1189,12 @@ function tick(ms: number) {
   area.tick(now);
   updateOrders();
   if (s.place === "home") {
+    const sink = find("sink").node;
+    for (let i = 0; i < 5; i++)
+      sink.getObjectByName("dirty" + i)!.visible = i < s.dirty;
     const door = find("fridge").node.getObjectByName("hinge")!;
     const isOpen =
-      $("modal").firstElementChild?.getAttribute("aria-label") === "الثلاجة";
+      $("modal").firstElementChild?.getAttribute("aria-label") === "طعام سما";
     door.rotation.y = T.MathUtils.damp(
       door.rotation.y,
       isOpen ? 1.37 : 0,
@@ -1137,9 +1229,18 @@ function tick(ms: number) {
   lighting(s.time, s.inside, domestic() && !!contents().night && s.lamp, x, z);
   (scene.fog as T.FogExp2).density = editing ? 0.005 : 0.022;
   outline.visible = editing && !!selected;
+  tools.hidden = !outline.visible || open();
   if (outline.visible) {
     const [x, z, r] = contents()[selected],
       [, w, d] = movable[selected];
+    projected.set(x, 1.6, z).project(camera);
+    tools.style.left =
+      Math.min(
+        innerWidth - 85,
+        Math.max(85, ((projected.x + 1) * innerWidth) / 2),
+      ) + "px";
+    tools.style.top =
+      Math.max(85, ((1 - projected.y) * innerHeight) / 2) + "px";
     outline.position.set(x, 0.07, z);
     outline.rotation.y = (r * Math.PI) / 2;
     outline.scale.set(w / 2 + 0.06, 1, d / 2 + 0.06);
@@ -1153,4 +1254,21 @@ refreshPlots(yard);
 cam.update(2, pos, area, s.inside ? room.walls : [], false);
 tick(0);
 $("loading").remove();
-initTracking()
+initTracking();
+try {
+  const key = "mlw-update-farm-v1";
+  const stamp = localStorage.getItem(key);
+  if (!stamp) localStorage.setItem(key, String(Date.now()));
+  if (!stamp || Date.now() - Number(stamp) < 259200000) {
+    const msg = document.createElement("dialog");
+    msg.id = "whatsNew";
+    msg.innerHTML =
+      '<div>🌷</div><h2>تم إضافة التعديلات والتحسينات على اللعبة.</h2><p>اللعبة ما زالت بمرحلة التطوير والتحسين. ستتحسن مع مرور الوقت.</p><button class="action">إغلاق</button>';
+    document.body.append(msg);
+    msg.onclose = () => msg.remove();
+    msg.querySelector("button")!.onclick = () => msg.close();
+    msg.showModal();
+  }
+} catch {
+  console.warn("تعذّر حفظ وقت التحديث");
+}

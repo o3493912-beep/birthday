@@ -251,7 +251,7 @@ export function recipes(byStove: boolean) {
   modal(
     "دفتر الوصفات",
     "journal",
-    `<section class="kitchen"><p>خذي مكوّناتك من الثلاجة أو اشتري ما ينقصك. الفراولة والجزر من حديقتكِ.</p>${rows}</section>`,
+    `<section class="kitchen"><p>اشتري ما ينقصك من مؤونة المخبز. الفراولة والجزر من حديقتكِ.</p>${button("ingredients", "🧺 المؤونة")}${rows}</section>`,
   );
 }
 
@@ -371,7 +371,7 @@ function decorate() {
 }
 
 // A single commit at the end protects ingredients if the player leaves mid-bake.
-import {activity} from "./backend/monitor"
+import { activity } from "./backend/monitor";
 function finish() {
   if (missing().length || added.size !== recipe.needs.length) return;
   phase = "done";
@@ -382,13 +382,14 @@ function finish() {
   const xp = recipe.cake ? 7 : 4;
   s.xp += xp;
   const bonus = record("cook") + (recipe.cake ? record("bake") : 0);
-  activity("cooked:"+recipe.name);save();
+  activity("cooked:" + recipe.name);
+  save();
   hud();
   fx("reward");
   show(`<div class="k-art k-ready">${plate(recipe, topping)}</div><p>أحسنتِ! أضفتِ طبقًا إلى الحقيبة.</p>
  <em>خبرة إضافية · ${num(xp)}${bonus ? "　مكافأة · " + coins(bonus) : ""}</em>
  ${s.place === "dessert" ? button("biz:sweets", "اعرضي الحلويات للبيع") : button("bag", "افتحي الحقيبة")}
- ${button("meal:" + recipe.name, "🍴 خذي الطبق إلى المائدة")}
+ ${button("bag:2", "🧺 حلوياتي")}
  ${action("book", "وصفة أخرى")}`);
 }
 

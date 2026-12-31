@@ -90,7 +90,9 @@ test(
     await expect(page.locator('[data-do="lock"]')).toBeVisible();
     await expect(page.locator('[data-do^="privacy"]')).toHaveCount(0);
     await tap("close");
-    await tap("shop");
+    await tap("bag");
+    await tap("bag:2");
+    await tap("ingredients");
     await tap("buy:Milk");
     await tap("close");
     const state = () =>
@@ -149,13 +151,23 @@ test(
     await expect(visits.locator("#visits article")).toHaveCount(1);
     const entry = visits.locator("#visits article");
     await expect(entry.locator("small")).toHaveText([
-      "الدخول", "آخر اتصال", "المدة", "الجهاز", "المتصفح",
+      "الدخول",
+      "آخر اتصال",
+      "المدة",
+      "الجهاز",
+      "المتصفح",
     ]);
     await expect(entry.locator("bdi")).toHaveText([
-      /\d+:\d+:\d+/, /\d+:\d+:\d+/, /\d+:\d+:\d+/, /\S+/, /\S+/,
+      /\d+:\d+:\d+/,
+      /\d+:\d+:\d+/,
+      /\d+:\d+:\d+/,
+      /\S+/,
+      /\S+/,
     ]);
     const updated = await visits.locator("#updated").textContent();
-    await expect(visits.locator("#updated")).not.toHaveText(updated, { timeout: 16000 });
+    await expect(visits.locator("#updated")).not.toHaveText(updated, {
+      timeout: 16000,
+    });
     await visits.screenshot({
       path: resolve("test-results-console", "me-visits.png"),
     });
@@ -184,7 +196,9 @@ test(
     await expect(admin.locator("#content")).toContainText("شراء");
     await expect(admin.locator("#content")).toContainText("حليب");
     await page.context().setOffline(true);
-    await tap("shop");
+    await tap("bag");
+    await tap("bag:2");
+    await tap("ingredients");
     await tap("buy:Egg");
     await tap("close");
     assert.equal((await state()).money, 20);

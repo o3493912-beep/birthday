@@ -92,7 +92,10 @@ test("Normal URL: no unauthenticated visits, automatic encrypted write, owner, r
   assert.equal(f.post({ ...first, seq: 2 }).status, 403);
   assert.equal(f.post(first).status, 200);
   assert.equal(f.rows.length, 2);
-  await page.tap('[data-do="shop"]');
+  await page.tap("#whatsNew button");
+  await page.tap('[data-do="bag"]');
+  await page.tap('[data-do="bag:2"]');
+  await page.tap('[data-do="ingredients"]');
   await page.tap('[data-do="buy:Milk"]');
   const money = () =>
     page.evaluate(
@@ -368,6 +371,30 @@ test("iPhone profile: remembered login, visit fields and no duplicates on resume
   assert.ok(
     JSON.parse(f.props.VISITS_SESSION).expires > Date.now() + 29 * 86400000,
   );
+  const write = sent.find((p) => p.action === "write");
+  const second = await context.newPage();
+  await second.goto(game);
+  await expect.poll(() => f.rows.length, { timeout: 15000 }).toBe(3);
+  const otherId = f.rows[2][0];
+  const before = sent.filter((p) => p.action === "write").length;
+  assert.equal(f.post({ action: "remove", id: write.id }).status, 401);
+  me.once("dialog", (d) => d.accept());
+  await me.getByText("حذف الزيارة").click();
+  await expect(me.locator("#visits article")).toHaveCount(1);
+  await expect.poll(() => f.rows[1][2] === "").toBe(true);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await expect
+    .poll(() => sent.filter((p) => p.action === "write").length)
+    .toBeGreaterThan(before);
+  assert.equal(f.rows[2][0], otherId);
+  assert.ok(f.rows[2][2]);
+  assert.equal(f.rows[1][2], "");
+  f.post(write);
+  assert.equal(f.rows[1][2], "");
   await me.click("#leave");
   await expect.poll(() => f.props.VISITS_SESSION).toBeUndefined();
   await me.reload();

@@ -109,7 +109,7 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
     ).rotation.y = s * 0.6;
     ball(
       eyes,
-      brown,
+      "#fffefa",
       s * 0.156,
       -0.007,
       0.413,
@@ -117,8 +117,8 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
       0.083,
       0.029,
     ).rotation.y = s * 0.32;
-    ball(eyes, "#a14d26", s * 0.156, -0.035, 0.432, 0.032, 0.036, 0.015);
-    ball(eyes, "#fffaff", s * 0.145, 0.026, 0.444, 0.021);
+    ball(eyes, "#18121a", s * 0.154, -0.006, 0.439, 0.042, 0.058, 0.019);
+    ball(eyes, "#fffaff", s * 0.145, 0.021, 0.457, 0.021);
     ball(eyes, cream, s * 0.177, -0.032, 0.441, 0.009);
     tube(
       eyes,

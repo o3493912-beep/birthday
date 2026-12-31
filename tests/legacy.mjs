@@ -52,6 +52,7 @@ export async function mockRows(page, data = rows, status = 200) {
 export async function returning({ page }) {
   await mockRows(page);
   await page.addInitScript((password) => {
+    localStorage.setItem("mlw-update-farm-v1", "1");
     if (!sessionStorage.seededPassword) {
       sessionStorage.seededPassword = "yes";
       localStorage.setItem("sk_pw", JSON.stringify(password));

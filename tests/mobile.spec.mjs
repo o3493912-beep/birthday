@@ -36,7 +36,7 @@ test("Arabic touch journey", async ({ page: p }) => {
       .tap({ timeout: 13000 });
   };
   const go = async (id) => {
-    await tap("map");
+    await tap("local");
     await tap("go:" + id);
   };
   const shot = async (name) => {
@@ -108,13 +108,17 @@ test("Arabic touch journey", async ({ page: p }) => {
   await tap("travel:home");
   await shot("house-phone");
   await go("fridge");
+  await tap("pantry:0");
+  await tap("close");
+  await tap("local");
+  await tap("ingredients");
   await tap("take:Milk");
   await tap("close");
   await tap("home");
   await tap("edit");
   await wait(950);
-  await touch("Start", [155, 466]);
-  await touch("Move", [155, 418]);
+  await touch("Start", [167, 420]);
+  await touch("Move", [167, 394]);
   await touch("End");
   await tap("rotate");
   await expect.poll(async () => (await state()).items.seat2[2]).toBe(0);
@@ -138,12 +142,14 @@ test("Arabic touch journey", async ({ page: p }) => {
     .poll(async () => (await state()).bag.Strawberry, { timeout: 12000 })
     .toBe(2);
   await tap("bag");
+  await tap("sellFood:Bouquet");
   await tap("sell:Bouquet");
   await tap("close");
   await p.addInitScript((k) => {
     if (sessionStorage.injected) return;
     sessionStorage.injected = "1";
     const a = JSON.parse(localStorage.getItem(k));
+    a.done.produce = 1;
     a.money += 300;
     localStorage.setItem(k, JSON.stringify(a));
   }, key);
@@ -196,7 +202,7 @@ test("Arabic touch journey", async ({ page: p }) => {
     .poll(async () => (await state()).done.drinks, { timeout: 14000 })
     .toBe(2);
   expect((await state()).money).toBeGreaterThan(packed.money);
-  await go("manage");
+  await tap("home");
   await tap("biz:upgrade");
   await tap("close");
   await p.setViewportSize({ width: 844, height: 390 });
@@ -241,9 +247,8 @@ test("Arabic touch journey", async ({ page: p }) => {
   expect(saved.done.desserts).toBe(1);
   expect(saved.business.machine).toBe(1);
   expect(saved.wallpaper).toBe(1);
-  await tap("map");
-  await tap("travel:home");
-  await go("oven");
+  await tap("local");
+  await tap("bakebook");
   await tap("cook:recipe:1");
   await tap("cook:stock");
   for (const k of [
@@ -302,7 +307,7 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
       .first()
       .tap({ timeout: 14000 });
   const go = async (id) => {
-    await tap("map");
+    await tap("local");
     await tap("go:" + id);
   };
   const visit = async (id, buy = false) => {
@@ -322,12 +327,16 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
     sessionStorage.funded = "1";
     const a = JSON.parse(localStorage.getItem(k));
     a.money = 600;
+    a.done.harvest = 2;
+    a.done.care = 2;
+    a.bag.Wool = 1;
     localStorage.setItem(k, JSON.stringify(a));
   }, key);
   await p.reload();
-  await visit("boutique");
-  await shot("boutique");
-  await go("display0");
+  await visit("home");
+  await tap("profile");
+  await tap("styleShop");
+  await tap("catalog:hair");
   await tap("look:hair:1");
   await shot("fitting");
   await tap("wear:hair:1");
@@ -335,6 +344,7 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
     await tap("profile");
     await tap("styleShop");
     await tap("look:" + k.split(":")[0]);
+    await tap("catalog:" + k.split(":")[0]);
     await tap("look:" + k);
     await tap("wear:" + k);
   }
@@ -353,26 +363,28 @@ test("Wardrobe, showroom, annex, studio and flower workshop", async ({
     glasses: 1,
   });
   expect(saved.owned.hair1).toBe(1);
-  await tap("collection:hair");
+  await expect(p.locator(".fitting")).toBeVisible();
   await tap("look:hair:0");
   await tap("wear:hair:0");
   await tap("profile");
   await tap("styleShop");
-  await tap("collection:hair");
+  await expect(p.locator(".fitting")).toBeVisible();
   await tap("look:hair:1");
   await tap("wear:hair:1");
   expect((await state()).money).toBe(saved.money);
-  await visit("decor");
-  await go("shelf");
+  await tap("home");
+  await tap("furniture");
   await tap("furn:shelf");
   await tap("apply");
   expect((await state()).items.shelf).toBeTruthy();
+  await tap("finish");
   await visit("annex", true);
   await tap("home");
   await tap("furniture");
   await tap("furn:sofa");
   await tap("apply");
   expect((await state()).annex.sofa).toBeTruthy();
+  await tap("finish");
   await tap("home");
   await tap("edit");
   await shot("annex-before");

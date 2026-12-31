@@ -76,7 +76,12 @@ export function purchase(id: string, position: Layout[string]): Draft {
     movable[id][0],
     "home",
     '<section class="swatches"></section>' +
-      btn("apply", "تأكيد الشراء · " + coins(furnishings[id])) +
+      btn(
+        "apply",
+        s.storage[s.place + id]
+          ? "إعادة إلى الغرفة"
+          : "تأكيد الشراء · " + coins(furnishings[id]),
+      ) +
       btn("close", "إلغاء"),
   );
   return { kind: "furn", id, position };
