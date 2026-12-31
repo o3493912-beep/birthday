@@ -1,8 +1,10 @@
 import { s, record, earn } from "./state";
 import { modal, button as btn, toast, closeMenu } from "./ui";
 import { fx } from "./audio";
+import {guestName} from "./vendorInterior";
 import { places } from "./arabic";
 const links: Record<string, string[][]> = {
+  square:[["build","🏗️","عمارة القرية"],["go:beacon","🏮","شجرة الأمنيات"],["go:parcel","🧺","عربة الجيران"],["go:gate-cafe","☕","باب المقهى"],["go:gate-dessert","🧁","باب الحلويات"],["go:gate-home","🏠","المنزل"],["go:gate-garden","🌱","الحديقة"]],
   home: [
     ["go:fridge", "🧊", "طعام سما"],
     ["go:oven", "🍳", "تحضير وجبة"],
@@ -60,7 +62,7 @@ export function localMenu(decor = false) {
         ["furniture", "🛋️", "شراء الأثاث"],
         ["furniture:1", "📦", "ممتلكاتي"],
       ]
-    : links[s.place] || [["styleShop", "👗", "خزانتي"]];
+    : s.place==="square"?[...links.square,...[0,3,6].map(offset=>["pal:"+(s.day+offset)%8,"💌","هدية إلى "+guestName((s.day+offset)%8)])]: links[s.place] || [["styleShop", "👗", "خزانتي"]];
   modal(
     decor ? "تزيين " + places[s.place] : places[s.place],
     decor ? "home" : "map",

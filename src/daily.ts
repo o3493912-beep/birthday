@@ -57,6 +57,8 @@ export function letter() {
 export function morning() {
   s.daily = {};
   s.day++;
+  if(s.garden.mill)give("Flour");
+  if(s.garden.hive)give("Honey");
 
   s.energy = 100;
   s.hunger = Math.max(0, s.hunger - 8);

@@ -34,7 +34,7 @@ export class Follow {
     fitting = false,
     wallPreview = false,
   ) {
-    const inside = !!walls.length;
+    const inside = !!walls.length || !!a.plaza;
     this.angle += dt * 1.84 * (+keys.has("q") - +keys.has("e"));
     this.elevation = clamp(this.elevation, 0.21, 1.22);
     this.zoom = clamp(this.zoom, 3.6, 12.8);
@@ -84,7 +84,7 @@ export class Follow {
             (Math.abs(v) * o.w + Math.abs(u) * o.d) / 2 + 0.13
         )
           continue;
-        const h =
+        const h = o.id.startsWith("gate-")||o.id==="beacon"||o.id.startsWith("build:")?4.4:
           ["closet", "fridge", "sink", "clock", "shelf"].includes(o.id) ||
           o.id.startsWith("display")
             ? 2.8

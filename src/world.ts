@@ -40,6 +40,7 @@ export type Thing = {
 export type Area = {
   root: T.Group;
   expanded?: boolean;
+  plaza?: boolean;
   things: Thing[];
   walls: Thing[];
   sway: Obj[];

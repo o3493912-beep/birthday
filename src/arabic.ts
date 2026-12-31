@@ -38,6 +38,7 @@ const labels: Record<string, string> = {
 export const item = (k: string) => labels[k] ?? "غرض";
 export const coins = (n: number) => `\u2066${n} Coins\u2069`;
 export const places = {
+  square:"ساحة الفوانيس",
   boutique: "دار الأزياء",
   decor: "معرض الأثاث",
   annex: "استوديو الموسيقى",

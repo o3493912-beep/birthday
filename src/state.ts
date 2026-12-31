@@ -90,6 +90,7 @@ const initial = {
   cafeName: "مقهى سما",
   recipes: {} as Record<string, boolean>,
   unlocked: {
+    square:true,
     boutique: true,
     decor: true,
     annex: false,

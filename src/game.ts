@@ -1,3 +1,8 @@
+import {works} from "./projects";
+import {neighbor} from "./neighbors";
+import {square,chase,startRace,resetRace,targetStar} from "./square";
+import {beacon,parcels,tale} from "./lanterns";
+import "./village.css";
 import * as T from "three";
 import { remember } from "./access";
 import { scene, camera, renderer, draw, lighting } from "./engine";
@@ -77,6 +82,7 @@ function domestic() {
   return s.place === "home" || s.place === "annex";
 }
 function interior() {
+  if(s.place==="square")return square();
   const chosen = draft;
   const option = (k: "floor" | "wallpaper" | "style" | "wallTone") =>
     chosen?.kind === k ? chosen.index : s[k];
@@ -127,6 +133,7 @@ let area: Area = s.inside ? room.a : yard;
 scene.add(area.root);
 function resetCamera() {
   cam.reset(s.inside);
+  if(s.place==="square"){cam.angle=.2;cam.zoom=12.8;cam.elevation=.54}
   if (
     [
       "cafe",
@@ -217,6 +224,7 @@ function reward(id: string, msg: string) {
 }
 function travel(place: Place) {
   if (!s.unlocked[place]) return;
+  resetRace();
   const inside = place !== "garden";
   fx("door");
   stop();
@@ -281,7 +289,12 @@ function performInteraction(o: Thing) {
   face = Math.atan2(o.x - pos.x, o.z - pos.z);
   const id = o.id;
   act("reach", 0.68);
-  if (id === "door" || id === "exit") {
+  if(id.startsWith("pal:"))menu(id);
+  else if(id.startsWith("build:"))menu(id);
+  else if(id==="beacon")beacon();
+  else if(id==="parcel")parcels();
+  else if(id.startsWith("gate-"))menu("travel:"+id.slice(5));
+  else if (id === "door" || id === "exit") {
     travel(s.inside ? "garden" : "home");
   } else if (s.place === "cafe" || s.place === "dessert") {
     if (id === "machine" && s.place === "cafe") return go(find("barista"));
@@ -307,11 +320,11 @@ function performInteraction(o: Thing) {
     const i = +id.slice(-1);
     if (s.place === "orchard") {
       if (!s.daily[id]) {
-        give(flowers[i]);
+        give(flowers[i],s.garden.hive?2:1);
         s.daily[id] = 1;
         fx("pick");
         act("pick");
-        toast(item(flowers[i]) + " +1");
+        toast(item(flowers[i]) + (s.garden.hive?" +2":" +1"));
       } else toast("تتفتّح الأزهار من جديد غدًا");
     } else if (s.place === "craft") workshop(i, false, act);
     else
@@ -471,6 +484,12 @@ function performMenu(key: string) {
     cancelPreview();
     closeMenu();
   } else if (id === "rewards") rewards();
+  else if(id==="pal"&&s.place==="square")neighbor(+arg,key.endsWith(":gift"));
+  else if(id==="build")works(key,()=>act("cheer",1.3));
+  else if(id==="tale")tale(key,k=>menu("travel:"+k),k=>k==="local"?localMenu():go(find(k)),()=>act("cheer",1.4),startRace);
+  else if(id==="chase"&&targetStar()){
+    const [x,z]=targetStar();walk.path=route(area,true,pos,{x,z})??[];
+  }
   else if (id === "local") localMenu();
   else if (id === "farmTrip") {
     travel("garden");
@@ -905,7 +924,7 @@ function pick() {
   const nodes = list.map((o) => o.node);
   if (
     s.inside &&
-    !["orchard", "dessert", "cafe"].includes(s.place) &&
+    !["orchard", "dessert", "cafe","square"].includes(s.place) &&
     !editing &&
     room.walls[2].visible
   )
@@ -1082,10 +1101,16 @@ canvas.onpointerup = (e) => {
   stand();
   const p = cast(e),
     o = pick();
+  // During fetch a tap on reachable floor throws the yarn, even under the cat.
+  if (p && s.place === "home" && cat.toss(area, p, now)) {
+    act("pick");
+    fx("place");
+    return;
+  }
   if(cat.cat.visible&&ray.intersectObject(cat.cat,true).length) menu("kitty");
+  else if(o?.id.startsWith("pal:")){stop();menu(o.id)}
   else if (o) go(o);
   else if (p) {
-    if(s.place==="home" && cat.toss(area,p,now)){act("pick");fx("place");return}
     const points = route(area, s.inside, pos, p);
     if (points) {
       walk.cancel();
@@ -1107,6 +1132,7 @@ const routine = makeRoutine(
   cam,
   () => area,
   (sleep) => {
+    resetRace();
     cancelPreview();
     closeMenu();
     finishEdit();
@@ -1257,7 +1283,7 @@ function tick(ms: number) {
     model(s.look);
   }
   const [x, z] = contents().night ?? [0, 0];
-  lighting(s.time, s.inside, domestic() && !!contents().night && s.lamp, x, z);
+  lighting(s.time, s.inside && s.place!=="square", domestic() && !!contents().night && s.lamp, x, z);
   (scene.fog as T.FogExp2).density = editing ? 0.005 : 0.022;
   outline.visible = editing && !!selected;
   tools.hidden = !outline.visible || open();
@@ -1277,6 +1303,7 @@ function tick(ms: number) {
     outline.scale.set(w / 2 + 0.06, 1, d / 2 + 0.06);
   }
   routine.markers(sitSpot);
+  chase(dt,pos,()=>{act("cheer",2);persist()});
   draw();
   requestAnimationFrame(tick);
 }

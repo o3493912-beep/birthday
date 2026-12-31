@@ -1,3 +1,5 @@
+import {bond,befriend} from "./neighbors";
+import {signature as bonusArt,challenge} from "./signature";
 import { s, give, earn, spend, prices } from "./state";
 import { num, item, coins } from "./arabic";
 import { modal, row, button as btn, toast, closeMenu } from "./ui";
@@ -171,7 +173,7 @@ function manage() {
             ),
           )
         : "") +
-      overview,
+      overview+'<section class="friends"><b>دفتر الأصدقاء</b><p>كل تقييم 4 نجوم أو أكثر يمنح قلبًا. عند 3 قلوب تحصلين على جوهرة و6 Coins إضافية للطلبات التالية في المحلّين.</p>'+Array.from({length:8},(_,i)=>'<span>'+guestName(i)+' '+("♥".repeat(Math.min(3,b[bond(i)]||0))+"♡".repeat(Math.max(0,3-(b[bond(i)]||0))))+'</span>').join("")+'</section>',
   );
 }
 function cupView() {
@@ -284,7 +286,7 @@ export function updateOrders() {
                       : labels(i);
           return btn(
             "order:" + i,
-            i + 1 + " · " + guestName(serial(i)) + " · " + text,
+            '<b>'+ (i+1) +' · '+guestName(serial(i)-(status==="leaving"||status==="happy"?2:0))+'</b><br>'+text,
             !waiting(i) || (!!carrying() && !ready(i)),
           );
         })
@@ -323,6 +325,12 @@ function station(i: number, go: (id: string) => void) {
   ledger[prefix() + "Start"] ||= Date.now();
   go("machine");
 }
+const craftKey=(i:number)=>prefix()+"Signature"+i;
+
+function ticket(n:number){
+ const hearts=ledger[bond(n)]||0;
+ return '<div class="ticket"><span>'+["🐱","🐶","🐹","🐰","🐨","🐻","🐼","🦊"][n%8]+'</span><div><strong>'+guestName(n)+'</strong> '+(hearts>=3?"صديق القرية":"قلوب "+hearts+" / 3")+'<br><small>'+("♥".repeat(Math.min(3,hearts))+"♡".repeat(Math.max(0,3-hearts)))+' · '+(sweet()?"أحب التزيين بالفراولة":recipeFor(selected).request)+'</small></div></div>'
+}
 function machine() {
   if (active() && !waiting(selected))
     return toast("انتظري عودة الضيف إلى طاولته");
@@ -337,7 +345,7 @@ function machine() {
     modal(
       title,
       "shop",
-      '<div class="serve-art">' +
+      ticket(serial(selected))+'<div class="serve-art">' +
         dishArt(k) +
         "</div>" +
         btn(
@@ -345,6 +353,7 @@ function machine() {
           "ضعيها على الصينية · " + coins(prices[k] + 6 + (ledger.oven ? 3 : 0)),
           !s.bag[k],
         ) +
+        (s.bag[k]?bonusArt(craftKey(selected),true):"")+
         btn("bakebook", "اخبزي الآن"),
     );
     return;
@@ -372,13 +381,14 @@ function machine() {
           )
           .join("") +
         "</div>"
-      : btn("biz:serve", "ضعي الفنجان على الصينية") +
+      : bonusArt(craftKey(selected),false)+btn("biz:serve", "ضعي الفنجان على الصينية") +
+        (s.bag.Cookies ? btn("biz:combo","🍪 مع كوكيز المخبز · +32 Coins"):"")+
         (s.bag.Tulip ? btn("biz:flower", "مع توليب · +10 Coins") : "") +
         (s.bag.Strawberry ? btn("biz:berry", "مع فراولة · +8 Coins") : "");
   modal(
     title,
     "shop",
-    '<div class="vendor-guide">' +
+    ticket(serial(selected))+'<div class="vendor-guide">' +
       ["يروق لي التوليب", "أنا مستعجل", "أحب الفراولة"][serial(selected) % 3] +
       " · " +
       recipe.ingredients
@@ -416,7 +426,9 @@ function deliver(i: number, act: (a: string) => void) {
     Math.min(5, 4 + Number(fast) + Number(favorite) - (b[p + "Mistakes"] || 0)),
   );
   b[p + "Mistakes"] = 0;
-  const pay =
+  const hearts=b[bond(n)]||0;
+  const bonus=b[craftKey(i)]||0;
+  const pay = bonus+(s.garden.stage&&s.daily.music?8:0)+(hearts>=3?6:0)+(carrying()===4?32:0)+
     (s.garden.tips ? 5 : 0) +
     (sweet()
       ? prices[wanted(i)] + 6 + (fast ? 4 : 0) + (b.oven ? 3 : 0)
@@ -430,6 +442,8 @@ function deliver(i: number, act: (a: string) => void) {
   const sales = sweet() ? "sweetSales" : "sales",
     done = sweet() ? "desserts" : "drinks";
   const servedLabel = labels(i);
+  if(rating>=4)befriend(n);
+  b[craftKey(i)]=0;
   b[p + "Stars" + i] = rating;
   b[p + i] = n + 2;
   b[sales] = (b[sales] || 0) + pay;
@@ -441,7 +455,7 @@ function deliver(i: number, act: (a: string) => void) {
   activity("serve:" + servedLabel + ":" + rating);
   act("cheer");
   fx("reward");
-  toast("★".repeat(rating) + "   +" + pay + " Coins");
+  toast(guestName(n)+" · "+"★".repeat(rating)+"   +"+pay+" Coins"+(hearts===2&&rating>=4?" · صداقة جديدة 💎":bonus?" · تحفة!":""));
 }
 export function shopAction(
   key: string,
@@ -469,6 +483,7 @@ export function shopAction(
     return;
   }
   const sweet = s.place === "dessert";
+  if(action==="signature"&&waiting(selected)&&!carrying()&&(sweet?s.bag[wanted(selected)]:b.stage===3)){challenge(craftKey(selected),sweet,serial(selected),machine);return}
   if (action === "rose" && !sweet && !b.roseAt && spend(32)) {
     b.roseAt = Math.max(serial(0), serial(1)) + 1;
     fx("unlock");
@@ -541,13 +556,14 @@ export function shopAction(
     ((sweet && action === "pack" && s.bag[wanted(selected)]) ||
       (!sweet &&
         b.stage === 3 &&
-        ["serve", "flower", "berry"].includes(action)))
+        (action==="serve"||action==="flower"&&s.bag.Tulip>0||action==="berry"&&s.bag.Strawberry>0||action==="combo"&&s.bag.Cookies>0)))
   ) {
     if (sweet) give(wanted(selected), -1);
     else resetDrink();
     if (action === "flower") give("Tulip", -1);
     if (action === "berry") give("Strawberry", -1);
-    b[p + "Tray"] = action === "flower" ? 2 : action === "berry" ? 3 : 1;
+    if(action==="combo")give("Cookies",-1);
+    b[p + "Tray"] = action==="combo"?4:action === "flower" ? 2 : action === "berry" ? 3 : 1;
     fx("place");
     closeMenu();
     toast("جاهز! اضغطي على توصيل إلى " + guestName(serial(selected)));

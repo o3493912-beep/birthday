@@ -31,7 +31,7 @@ const varieties: Record<string, { seed: string; seconds: number }> = {
   Rose: { seed: "Rose cutting", seconds: 34 },
 };
 type Act = (name: string, time?: number) => void;
-const season = (crop: string) => (varieties[crop]?.seconds ?? 18) * 1000;
+const season = (crop: string) => Math.ceil((varieties[crop]?.seconds ?? 18)*(s.garden.mill?.75:1)) * 1000;
 
 export function plantLabel(i:number){
  const {crop,water}=s.plots[i];
@@ -258,7 +258,7 @@ export function plot(
             "</i> " +
             item(crop) +
             "<br><small>" +
-            num(seconds) +
+            num(season(crop)/1000) +
             " ثانية بعد الريّ</small>",
           button(
             "garden:plant:" + i + ":" + crop,

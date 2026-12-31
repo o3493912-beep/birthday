@@ -101,6 +101,7 @@ const towns: Record<Place, [string, string, string, string]> = {
   craft: ["#ba705b", "#ffdeaa", "🎁", "طلبات زهور يومية"],
   cafe: ["#319486", "#ffdeae", "☕", "تحضير وبيع"],
   dessert: ["#ec7491", "#ffeacc", "🧁", "خبز وتزيين"],
+  square:["#814a85","#ffe29f","🏮","الفوانيس وطلبات الجيران"],
   annex: ["#627abc", "#f5dcae", "🎨", "تدريب على الإيقاع"],
 };
 function facade(k: Place, c: string) {
@@ -128,6 +129,7 @@ function facade(k: Place, c: string) {
       '<path d="M33 40L50 15H130L147 40L90 6Z" fill="#ffe696"/><path d="M40 78V45H74V78M106 78V45H140V78" fill="#ffc17e"/><text x="58" y="72" stroke="none" font-size="23" text-anchor="middle">🪑</text><text x="123" y="72" stroke="none" font-size="23" text-anchor="middle">🪴</text>',
     studio:
       '<path d="M34 39L55 6L76 39H34M104 39L125 6L146 39H104" fill="#ae89e3"/><circle cx="56" cy="29" r="7" fill="#fff5c8"/><circle cx="124" cy="29" r="7" fill="#fff5c8"/>',
+    square:'<path fill="#ffd257" d="M50 62L90 14L130 62Z"/><circle cx="90" cy="63" r="15" fill="#f47162"/>',
     annex:
       '<path d="M34 79V44L57 23L80 44V79Z" fill="#eac893"/><path d="M45 48h24v20H45ZM57 48V68M45 58H69" fill="#bbdcff"/>',
     craft:

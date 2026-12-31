@@ -1,3 +1,4 @@
+import {compass,chapter} from "./lanterns";
 import { s, prices, stock, level, milestones, problem } from "./state";
 import { modal, button as btn, row } from "./ui";
 import { num, coins, item, places, type Place } from "./arabic";
@@ -22,6 +23,7 @@ export const furnishings: Record<string, number> = {
   clock: 46,
 };
 export const costs: Record<Place, number> = {
+  square:0,
   boutique: 0,
   decor: 0,
   annex: 90,
@@ -233,8 +235,9 @@ export function profile() {
 }
 export function rewards() {
   modal(
-    "جواهر المزرعة",
+    "محفظة سما",
     "face",
+    '<div class="vault"><span>رصيدكِ<br><b>'+coins(s.money)+'</b></span><span>الجواهر<br><b>💎 '+s.crystals+'</b></span></div><div class="takings"><small>إجمالي المبيعات منذ الافتتاح</small>'+row("☕ المقهى",coins(s.business.sales||0))+row("🍰 الحلويات",coins(s.business.sweetSales||0))+row("🧺 السلال",coins(s.done.basketSales||0))+'</div>'+
     "<p>💎 " +
       s.crystals +
       ' · جوهرة لكل يومين من رعاية الحيوانين، وأخرى لكل 5 طلبات ناجحة.</p><div class="tiles">' +
@@ -265,7 +268,7 @@ export function rewards() {
           !!s.garden.tips || s.crystals < 5,
         ),
       ) +
-      "</div>",
+      "</div>"+btn("build","🏗️ مشاريع القرية"),
   );
 }
 export function map(area: Area) {
@@ -273,6 +276,7 @@ export function map(area: Area) {
     [
       "home",
       "garden",
+      "square",
       "cafe",
       "dessert",
 
@@ -288,7 +292,7 @@ export function map(area: Area) {
       const { art, detail } = destination(k);
       return btn(
         "travel:" + k,
-        art +
+        '<span class="villa">'+art + "</span>"+
           "<strong>" +
           (k === "cafe" ? s.cafeName.replace(/[^؀-ۿ 0-9]/g, "") : places[k]) +
           "</strong><small>" +
@@ -299,17 +303,16 @@ export function map(area: Area) {
             : owned
               ? "زيارة ←"
               : "🔒 " +
-                (requirement(k) ? requirement(k) + " · " : "") +
-                coins(costs[k])) +
+                (requirement(k) || coins(costs[k]))) +
           "</b>",
         here,
       );
     })
     .join("");
   modal(
-    "خريطة القرية",
+    "قرية اللوز",
     "map",
-    available() + '<section class="town">' + list + "</section>",
+    '<div class="atlas">'+btn("tale:book","🏮 "+compass()+" ←")+'<section class="island"><svg class="paths" viewBox="0 0 300 540" preserveAspectRatio="none"><path stroke="#76c5d6" stroke-width="32" d="M-30 70Q200 100 90 280T330 450"/><path fill="none" stroke="#ffe2aa" stroke-linecap="round" stroke-width="16" d="M55 58Q150 122 247 53M150 90V440M45 247Q150 120 255 247M45 247V383L150 440L250 380V250"/></svg>'+list+'</section><small>🏮 '+chapter()+' / 8 · اختاري مبنى للسفر أو لمعرفة شروط افتتاحه</small></div>',
   );
 }
 function slider(id: "music" | "effects", title: string) {

@@ -396,7 +396,7 @@ function seating(a: Area, c: string, sweet: boolean) {
     add(a, table, "table" + (side + 1), "قائمة الطلبات", x, z, 2.805, 1.658);
   }
 }
-function visitor(a: Area, index: number, sweet: boolean, slot: number) {
+export function visitor(a: Area, index: number, sweet: boolean, slot: number) {
   const person = index % names.length,
     i = person % 3,
     fur = [
@@ -549,7 +549,14 @@ function visitor(a: Area, index: number, sweet: boolean, slot: number) {
   return {
     base,
     tray,
-    animate(t: number, elapsed: number, paid: number) {
+    stroll(t:number,angle:number){
+ tray.visible=menu.visible=heart.visible=icon.visible=false;
+ body.rotation.y=angle;
+ const step=Math.sin(t*7);
+ feet.forEach((foot,i)=>foot.rotation.x=(i?1:-1)*step*.5);
+ body.position.y=.046*Math.abs(step);arm.rotation.x=step*.45;head.rotation.y=.22*Math.sin(t*2);
+ },
+ animate(t: number, elapsed: number, paid: number) {
       const leaving = paid >= 0,
         walk = leaving
           ? Math.max(0, 3.8 - paid)

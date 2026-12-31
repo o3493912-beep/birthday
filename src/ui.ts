@@ -1,4 +1,5 @@
 import "./style.css";
+import {compass} from "./lanterns";
 import { s, level, problem } from "./state";
 import { icon } from "./icons";
 import { num, places } from "./arabic";
@@ -14,7 +15,8 @@ const dock = (id: string, name: string) =>
   `<button data-do="${id}" aria-label="${name}">${icon(id === "local" ? "shop" : id)}<span>${name}</span></button>`;
 $("ui").innerHTML = `
 <button id="player" data-do="profile" class="pill"><div id="portrait">${icon("face")}</div><div><div class="name">سما <small id="level"></small></div><div id="bar"><div id="xp"></div></div><div id="vitals"></div></div></button>
-<button class="pill" id="money" data-do="rewards">${icon("coin")}<span id="amount"></span><small id="gems"></small></button>
+<button class="pill" id="money" data-do="rewards"><span class="cash">${icon("coin")}<b id="amount"></b></span><span class="ruby"><svg viewBox="0 0 40 36"><path fill="#7751ce" d="M1 12L10 1H30L39 12L20 35Z"/><path fill="#9be6ff" d="M1 12L10 1H30L39 12Z"/><path fill="#4fa8f6" d="M1 12H39L20 35Z"/><path fill="#e9ffff" d="M11 12L20 1L29 12Z"/><path fill="#9965ee" d="M11 12H29L20 35Z"/></svg><b id="gems"></b></span></button>
+<button id="story" data-do="tale:book"></button>
 <div id="clock" class="pill"></div>
 ${circle("gear", "الإعدادات").replace("<button", '<button id="gear"')}
 <button id="quest" data-do="bag">${icon("bag")} الحقيبة</button>
@@ -29,8 +31,17 @@ export function hud() {
   $("keys").hidden = !s.hints;
   $("level").textContent = "مستوى " + num(level());
   $("xp").style.width = (s.xp % 25) * 4 + "%";
+  const change=s.money-Number($("money").dataset.balance??s.money);
+  if(change){
+   const label=document.createElement("span");label.className="cashFlow";label.textContent=(change>0?"+":"")+change+" Coins";label.style.background=change>0?"#186552":"#963f48";
+   $("money").append(label);setTimeout(()=>label.remove(),1800);
+  }
+  $("money").dataset.balance=String(s.money);
   $("amount").textContent = num(s.money) + " Coins";
-  $("gems").textContent = "💎 " + s.crystals;
+  $("gems").textContent = String(s.crystals);
+  $("money").setAttribute("aria-label",s.money+" Coins · جواهر "+s.crystals);
+  $("story").textContent="🏮 "+compass();
+  $("story").classList.toggle("glint",compass().includes("✨"));
   const decor = $("dock").querySelector<HTMLButtonElement>("[data-do=home]")!;
   const label = (
     {
@@ -46,7 +57,7 @@ export function hud() {
   $("dock").querySelector("[data-do=local] span")!.textContent =
     (
       {
-        home: "المطبخ",
+        square:"الساحة", home: "المطبخ",
         garden: "المزرعة",
         annex: "الموسيقى",
         cafe: "الطلبات",
