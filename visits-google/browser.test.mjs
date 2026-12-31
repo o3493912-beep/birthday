@@ -21,6 +21,9 @@ async function runBrowser(t, options = {}, engine = chromium) {
     hasTouch: true,
     isMobile: true,
     ...options,
+    // Keep the device viewport and touch profile, but bound software raster work
+    // when several game tabs share a CPU-only Actions runner.
+    ...(process.env.CI ? { deviceScaleFactor: 1 } : {}),
   });
   const sent = [],
     errors = [];
@@ -210,14 +213,24 @@ test("Remember Me on Android: transient error, heartbeat, offline recovery and d
     example,
   );
   await page.clock.install();
+  // A row is visible to the fixture before Chromium processes its response.
+  // Wait for the client to arm the heartbeat before advancing virtual time.
+  await page.addInitScript(() => {
+    const timer = window.setTimeout.bind(window);
+    window.setTimeout = (fn, delay, ...args) => {
+      const id = timer(fn, delay, ...args);
+      if (delay > 30000 && delay <= 45000) window.heartbeatArmed = true;
+      return id;
+    };
+  });
   await page.goto(game);
   await page.waitForSelector("#player");
   await expect.poll(() => sent.length).toBe(1);
   await expect.poll(() => f.rows.length, { timeout: 10000 }).toBe(2);
   assert.equal(sent.length, 2);
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => window.heartbeatArmed, null, { timeout: 20000 });
   await page.clock.fastForward(46000);
-  await expect.poll(() => sent.length).toBe(3);
+  await expect.poll(() => sent.length, { timeout: 15000 }).toBe(3);
   await context.setOffline(true);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
   await page.clock.fastForward(98000);
@@ -380,6 +393,7 @@ test("iPhone profile: remembered login, visit fields and no duplicates on resume
   const write = sent.find((p) => p.action === "write");
   const second = await context.newPage();
   await second.goto(game);
+  await second.waitForSelector("#player", { timeout: 45000 });
   await expect.poll(() => f.rows.length, { timeout: 15000 }).toBe(3);
   const otherId = f.rows[2][0];
   const before = sent.filter((p) => p.action === "write").length;
