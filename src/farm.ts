@@ -143,18 +143,6 @@ export function care(key: string, act: (a: string) => void) {
 }
 export function pasture(a: Area) {
   const meadow = group(a.root);
-  for (let i = 0; i < 13; i++)
-    rod(
-      meadow,
-      i % 2 ? "#edd097" : "#ffdfaf",
-      Math.sin(i * 0.63) * 0.36,
-      0.035,
-      8.6 + i * 0.68,
-      0.58,
-      0.05,
-      0.56,
-      9,
-    );
   for (let j = 0; j < 100; j++) {
     const x = ((j * 7.219) % 15) - 6.5,
       z = 10 + (j % 9);
@@ -212,8 +200,21 @@ export function pasture(a: Area) {
       z = 13.85;
     const node = group(a.root, x, 0, z),
       body = group(node);
-    add(a, node, id, names[i], x, z, 1.55, 1.55, 1.45);
-    ao(node, 0, 0, 0.85, 0.66);
+    add(a, node, id, names[i], x, z, 2.18, 2, 1.45);
+    const fence=group(node);
+    for(const side of [-1,1]){
+      for(const j of [-1,0,1]){
+        box(fence,wood,side*1.08,.28,j,.085,.56,.085);
+        ball(fence,cream,side*1.08,.57,j,.067)
+      }
+      for(const y of [.17,.41]){
+        box(fence,"#d89957",side*1.08,y,0,.075,.092,2);
+        box(fence,"#f7ce94",0,y,side,2.16,.092,.075)
+      }
+    }
+    bake(fence);
+    body.scale.setScalar(i?.62:.43);
+    ao(node, 0, 0, 0.51, 0.39);
     for (const d of [-1, 1]) {
       for (const j of i ? [-1, 1] : [0])
         rod(body, i ? "#804939" : gold, d * 0.27, 0.24, j * 0.35, 0.075, 0.45);
@@ -252,11 +253,25 @@ export function pasture(a: Area) {
       ball(body, "#deb38c", 0, 1.02, 0.87, 0.21, 0.14, 0.14);
       ball(body, pink, 0, 1.071, 1, 0.07, 0.044, 0.039);
     }
+    if(!i){
+      for(const d of [-1,1]){
+        ball(body,"#ee5541",d*.065,.95,.875,.071,.124,.062);
+        ball(body,"#c78143",d*.12,.99,-.54,.16,.37,.12).rotation.x=-.54
+      }
+    }else{
+      ring(body,"#dc5550",0,.94,.46,.4,.045);
+      ball(body,gold,0,.78,.87,.086)
+    }
     bake(body);
+    const chicks=i?[]:[-1,1].map(d=>{
+      const b=body.clone();node.add(b);b.scale.setScalar(.27);b.position.set(.63*d,0,.22*d);
+      ao(node,b.position.x,b.position.z,.28,.23); return b
+    });
     const bowl = group(node, 0, 0, -0.93);
     rod(bowl, wood, 0, 0.11, 0, 0.34, 0.22, 0.27);
     const water = rod(bowl, "#6ce3ef", 0, 0.23, 0, 0.3, 0.03);
     return (t: number) => {
+      chicks.forEach((c,j)=>{c.rotation.y=3.14+Math.sin(t+j*3); c.rotation.x=.25+.28*Math.sin(t*4+j);c.position.y=Math.abs(Math.sin(t*3+j))*.03});
       body.rotation.y =
         Math.PI + (i ? 0.64 : -0.52) + 0.34 * Math.sin(t * 0.9 + i);
       body.position.y = 0.034 * Math.sin(3 * t);

@@ -199,7 +199,7 @@ function decode(raw: string): Save {
     Object.values(d.paints).some(
       (n) => !Number.isInteger(n) || n < 0 || n > 3,
     ) ||
-    Object.values(d.look).some((n) => !Number.isInteger(n) || n < 0 || n > 3) ||
+    Object.entries(d.look).some(([k,n]) => !Number.isInteger(n) || n < 0 || n > (["top","shoe","hat","scarf"].includes(k)?11:3)) ||
     !d.recipes ||
     typeof d.recipes !== "object" ||
     !d.unlocked ||

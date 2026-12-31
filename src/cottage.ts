@@ -315,5 +315,12 @@ export function cottage(p: Obj) {
     }
   ao(g, 0, 0, 6.8, 1.79);
   bake(g);
+  for(const d of [-1,1]){
+    const lit=ball(g,"#ffe698",d*1.092,2.105,.909,.17,.15,.17);
+      lit.material=new T.MeshBasicMaterial({color:d<0?0xff8074:0xffed9a});
+      const glow=new T.PointLight(d<0?0xff3833:0xffb342,0,3.5);
+    glow.position.set(d*1.092,2.105,1.25);g.add(glow);
+    g.userData["lantern"+d]={lit,glow};
+  }
   return g;
 }

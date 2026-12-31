@@ -89,7 +89,7 @@ test("11pm blocks play until morning, resets the daily counters and delivers one
 test("critical hunger waits for breakfast, table waits for explicit eating", async ({
   page: p,
 }) => {
-  await seed(p, { hunger: 12, bag: {} });
+  await seed(p, { hunger: 9, bag: {} });
   await expect(p.locator("#speech")).toContainText("أفطر");
   for (const k of [
     "map",
@@ -104,7 +104,7 @@ test("critical hunger waits for breakfast, table waits for explicit eating", asy
   await shot(p, "meal");
   const before = await read(p);
   expect(before.pantry.meal0).toBe(1);
-  expect(before.hunger).toBeLessThan(12);
+  expect(before.hunger).toBeLessThan(9);
   await tap(p, "eat");
   await expect(p.locator("#routine")).toBeHidden({ timeout: 8000 });
   const after = await read(p);

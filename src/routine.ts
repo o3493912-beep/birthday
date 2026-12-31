@@ -1,6 +1,7 @@
 import { activity } from "./backend/monitor";
 import * as T from "three";
 import { s, record } from "./state";
+import {plantLabel} from "./plots";
 import { morning } from "./daily";
 import { mealInfo, hungryLine, period, dishes as menuMeals } from "./meals";
 import { type Area, type Thing } from "./world";
@@ -13,7 +14,7 @@ import { camera } from "./engine";
 import { type Follow } from "./camera";
 
 type Stage =
-  | "supper"
+  | "dash" | "grab" | "supper"
   | "idle"
   | "bed"
   | "sleep"
@@ -143,7 +144,15 @@ export function makeRoutine(
   bake(spare);
   spare.visible = false;
   const find = (id: string) => area().things.find((o) => o.id === id);
-  const walking = () => stage === "bed" || stage === "carry" || stage === "sit";
+  let panic=false;
+  const quilt=group(scene);
+  for(let i=-5;i<=5;i++){
+    const h=.19+.49*Math.cos(i*.28);
+    box(quilt,i%2?"#b94962":"#cf5966",i*.17,h/2,0,.206,h,1.97,.085);
+    box(quilt,cream,i*.17,h-.03,-.85,.206,.11,.22,.045);
+  }
+  bake(quilt); quilt.visible=false;
+  const walking = () => stage==="dash" || stage === "bed" || stage === "carry" || stage === "sit";
   function step(next: Stage, msg = "", to?: Thing) {
     if (msg) say(msg);
     stage = next;
@@ -159,12 +168,12 @@ export function makeRoutine(
       (next === "ready"
         ? button("eat", "🍴 تناولي " + (mealInfo(food)?.name || "وجبة خفيفة"))
         : "") +
-      (s.time < 1380 && ["carry", "sit", "ready", "set"].includes(next)
+      (!panic && s.time < 1380 && ["carry", "sit", "ready", "set"].includes(next)
         ? button("later", "لاحقًا")
         : "");
     if (to) {
       const path = route(area(), true, pos, to, to);
-      if (path) walk.path = path;
+      if (path) walk.path = path; else if(panic){chair=table=undefined;}
       else if (s.time >= 1380 && next === "carry") {
         chair = table = undefined;
       } else if (s.time >= 1380 && next === "sit") {
@@ -178,7 +187,7 @@ export function makeRoutine(
   }
   function end() {
     walk.cancel();
-    plate.visible = spare.visible = false;
+    panic=plate.visible = spare.visible = false;
     step("idle");
     finish();
     persist();
@@ -188,11 +197,11 @@ export function makeRoutine(
     if (stage === "sleep" || stage === "bed" || stage === "wake") return;
     if (!s.sleeping && s.hunger < 25) {
       if (!forced) {
-        say("أنا جائعة… لازم آكل قبل النوم");
+        say("لازم آكل قبل النوم");
         return;
       }
       prepare(false);
-      step("supper", "أنا جائعة… لازم أتعشّى قبل النوم");
+      step("supper", "وقت العشاء قبل النوم");
       const available = menuMeals.filter(
         (d) => d.slot === 2 && s.pantry[d.id] && d.fill + s.hunger >= 25,
       );
@@ -238,7 +247,10 @@ export function makeRoutine(
         (a, b) =>
           pos.distanceTo(a.node.position) - pos.distanceTo(b.node.position),
       )[0];
-    carry();
+    if(panic){
+      step("dash","خلص ما فيني أتحمّل! أنا كتير جوعانة، رح حضّر أكلي لحالي وما رح استنّاكي!",find("fridge"));
+      fx("hungry");
+    } else carry();
   }
   function carry() {
     const serving =
@@ -246,7 +258,7 @@ export function makeRoutine(
     for (const dish of dishes) dish.visible = dish === serving;
     plate.visible = true;
     portion.scale.setScalar(1);
-    step("carry", "إلى المائدة · " + (mealInfo(food)?.name || "حساء"), table);
+    step("carry", panic?"":"إلى المائدة · " + (mealInfo(food)?.name || "حساء"), table);
   }
   function command(key: string) {
     if (stage === "supper" && key.startsWith("late:")) {
@@ -258,7 +270,7 @@ export function makeRoutine(
       chew = -1;
       step("eat", "بالهناء والشفاء");
     } else if (
-      key === "later" &&
+      !panic && key === "later" &&
       ["carry", "sit", "ready", "set"].includes(stage)
     ) {
       starved = 0;
@@ -267,6 +279,12 @@ export function makeRoutine(
   }
   function time(dt: number) {
     if (stage !== "idle") return;
+    if(s.hunger<=0&&!s.sleeping){
+      panic=true;
+      const available=menuMeals.filter(d=>d.slot===period()&&s.pantry[d.id]).sort((a,b)=>a.fill-b.fill);
+      meal(available[0]?.id??"rescue");
+      return;
+    }
     if (s.time >= 1380 || s.sleeping) {
       sleep(true);
       return;
@@ -274,14 +292,14 @@ export function makeRoutine(
     const m = Math.floor(s.time);
     s.time = Math.min(1380, s.time + dt * 1.5);
     s.energy = Math.max(0, (1380 - s.time) / 9);
-    s.hunger = Math.max(0, s.hunger - dt * 0.21);
+    s.hunger = Math.max(0, s.hunger - dt * 0.115);
     if (s.time >= 1380 || s.sleeping) {
       clock();
       sleep(true);
       return;
     }
     if (m !== Math.floor(s.time)) clock();
-    if (s.hunger >= 40) {
+    if (s.hunger >= 10) {
       starved = 0;
       lastPeriod = -1;
       return;
@@ -297,10 +315,12 @@ export function makeRoutine(
   function update(dt: number, avatar: T.Group) {
     bubbleTime -= dt;
     elapsed += dt;
+    if(stage==="grab"&&elapsed>1.45) carry();
+    if(stage==="ready"&&panic&&elapsed>.7) command("eat");
     if (walking() && (walk.path.length === 0 || elapsed > 10)) {
       walk.cancel();
       walk.velocity.set(0, 0, 0);
-      if (stage === "bed") {
+      if(stage==="dash"){step("grab");fx("fridge")} else if (stage === "bed") {
         target.copy(bed.localToWorld(new T.Vector3(0, 1.29, 0.64)));
         center.copy(bed.position);
         cam.zoom = 5.35;
@@ -317,7 +337,7 @@ export function makeRoutine(
           target.copy(table.node.position).addScaledVector(toward, 0.54);
           target.y = 1.071;
         } else target.copy(pos).add(new T.Vector3(0, 0.75, 0.44));
-        step("set", "تفضّلي يا سما");
+        step("set", panic?"":"تفضّلي يا سما");
         fx("place");
       } else step("ready");
     }
@@ -336,6 +356,10 @@ export function makeRoutine(
     }
     if (stage === "sleep" || stage === "wake") {
       const t = ease(stage === "sleep" ? elapsed : 1 - elapsed);
+      quilt.visible=t>.58;
+      quilt.position.copy(bed.localToWorld(new T.Vector3(0,.91,.47)));
+      quilt.rotation.y=bed.rotation.y;
+      quilt.scale.y=ease((t-.58)/.42);
       root.rotation.y = bed.rotation.y;
       avatar.rotation.x = -Math.PI * 0.5 * t;
       avatar.position
@@ -352,7 +376,7 @@ export function makeRoutine(
         .add(pos);
     if (stage === "set") {
       plate.position.lerpVectors(start, target, ease(elapsed * 1.6));
-      if (elapsed > 0.67) step("sit", "لحظة لنستريح", chair);
+      if (elapsed > 0.67) step("sit", panic?"":"لحظة لنستريح", chair);
     }
     if (stage === "ready" || stage === "eat") {
       if (chair) {
@@ -394,10 +418,25 @@ export function makeRoutine(
       }
       return chair ? "sit" : "";
     }
-    return stage === "set" ? "reach" : "";
+    return stage === "dash"?"dash":stage === "grab"?"reach":stage === "set" ? "reach" : "";
   }
-  function markers() {
-    if (bubbleTime > 0) stamp(spot.copy(pos).setY(2.18), speech);
+  const tags:HTMLButtonElement[]=[];
+  function markers(seat?: T.Vector3) {
+    for(let i=0;i<Math.max(s.plots.length,tags.length);i++){
+      if(!tags[i]){
+        const tag=document.createElement("button");
+        tag.className="cropHint";tag.dataset.do="go:plot"+i;$("ui").append(tag);tags.push(tag)
+      }
+      const tag=tags[i], bed=s.place==="garden"&&!open()&&i<s.plots.length&&find("plot"+i);
+      const label=bed&&plantLabel(i);
+      if(!label||!bed){tag.hidden=true;continue}
+      if(tag.textContent!==label){tag.textContent=label;tag.dataset.state=label.slice(0,1)}
+      stamp(spot.set(bed.x,1.05,bed.z),tag);
+    }
+    if (bubbleTime > 0) {
+      stamp(spot.copy(seat??pos).setY(2.18), speech);
+      speech.style.left="clamp(29vw,"+(spot.x+1)*50+"%,71vw)";
+    }
     else speech.hidden = true;
     const mailbox = s.place === "garden" && s.mailDay !== s.day && find("mail");
     if (mailbox) stamp(spot.set(mailbox.x, 2.04, mailbox.z), marker);
@@ -420,7 +459,7 @@ export function makeRoutine(
     get hungry() {
       return starved > 0 && starved < 3;
     },
-    get holding() {
+    get sprint(){return stage==="dash"} , get grabbing(){return stage==="grab"}, get holding() {
       return stage === "carry";
     },
     get focus() {

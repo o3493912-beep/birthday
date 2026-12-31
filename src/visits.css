@@ -225,3 +225,30 @@
   display: block;
   text-align: inherit;
 }
+#mlw-me summary {
+  cursor: pointer;
+  background: #ffffff10;
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin: 6px 0;
+  font-weight: 800;
+}
+#mlw-me summary small {
+  display: block;
+  margin: 4px 14px 0;
+  color: #ffdcad;
+  font-variant-numeric: tabular-nums;
+}
+#mlw-me details[open] summary {
+  background: #265556;
+}
+#mlw-me footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+#mlw-me #dailyAverage {
+  color: #ffe3b2;
+  font-weight: 800;
+}

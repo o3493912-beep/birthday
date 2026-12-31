@@ -7,7 +7,7 @@ test.use({
   viewport: { width: 390, height: 844 },
   launchOptions: { args: ["--enable-unsafe-swiftshader"] },
 });
-const base = "http://127.0.0.1:5192/birthday/";
+const base = process.env.GAME_URL || "http://127.0.0.1:5192/birthday/";
 const key = "my-little-world:1";
 const read = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
 const tap = (p, k) =>
@@ -31,6 +31,24 @@ async function start(page, patch = {}) {
   await page.waitForSelector("#player", { state: "attached" });
 }
 test.setTimeout(100000);
+test("winter: midnight celebration follows device time only", async ({
+  page: p,
+}) => {
+  await p.clock.setFixedTime(new Date(2026, 11, 31, 23, 59, 56));
+  await start(p, { place: "home", hunger: 70 });
+  await expect(p.locator("#newYear")).toContainText("00:00:04");
+  await p.clock.setFixedTime(new Date(2027, 0, 1, 0, 0, 0));
+  await expect(p.locator("#speech")).toContainText("كل عام وانتي بخير");
+  await expect(p.locator(".skyBurst")).toHaveCount(7);
+  await p.clock.setFixedTime(new Date(2027, 0, 1, 12));
+  await p.reload();
+  await expect(p.locator("#speech")).toContainText("سنة سعيدة");
+  await p.clock.setFixedTime(new Date(2027, 0, 2, 12));
+  await p.reload();
+  await p.waitForSelector("#player");
+  await expect(p.locator("#speech")).toBeHidden();
+  await expect(p.locator("#newYear")).toHaveCount(0);
+});
 test("update notice lasts three days", async ({ page: p }) => {
   await mockRows(p);
   await p.addInitScript((v) => localStorage.setItem("pw", v), example);
@@ -52,7 +70,7 @@ test("hunger, market, sitting, eating, dishes, stove and wardrobe", async ({
     place: "home",
     x: 0,
     z: 0,
-    hunger: 14,
+    hunger: 9,
     time: 780,
     money: 100,
   });
@@ -241,4 +259,84 @@ test("furniture stores and restores at no extra cost", async ({ page: p }) => {
   await tap(p, "apply");
   expect((await read(p)).money).toBe(money);
   expect((await read(p)).items.fern).toBeTruthy();
+});
+
+test("winter: zero hunger interrupts play and feeds once", async ({
+  page: p,
+}) => {
+  await start(p, {
+    place: "garden",
+    time: 700,
+    hunger: 0,
+    money: 0,
+    pantry: {},
+  });
+  await expect(p.locator("#speech")).toContainText("ما فيني");
+  await expect
+    .poll(async () => (await read(p)).dirty, { timeout: 40000 })
+    .toBe(1);
+  const data = await read(p);
+  expect(data.place).toBe("home");
+  expect(data.hunger).toBeGreaterThan(20);
+  expect(data.money).toBe(0);
+});
+test("winter: cat and scarf saved", async ({ page: p }) => {
+  await start(p, { place: "home", hunger: 16, money: 100, x: 0, z: 0 });
+  await expect(p.locator("#speech")).toBeHidden();
+  await tap(p, "local");
+  await tap(p, "kitty");
+  await expect(p.locator("#ui")).toHaveAttribute("data-cat", "play");
+  await tap(p, "local");
+  await tap(p, "go:sofa");
+  await expect(p.locator("#ui")).toHaveAttribute("data-cat", "lap", {
+    timeout: 15000,
+  });
+  await p.screenshot({ path: "winter-cat.png" });
+  await tap(p, "use");
+  await tap(p, "local");
+  await tap(p, "go:seat2");
+  await expect(p.locator("#ui")).toHaveAttribute("data-cat", "feet", {
+    timeout: 15000,
+  });
+  await tap(p, "use");
+  await tap(p, "local");
+  await tap(p, "go:closet");
+  await tap(p, "look:scarf");
+  await tap(p, "catalog:scarf");
+  await tap(p, "look:scarf:11");
+  await tap(p, "wear:scarf:11");
+  await p.reload();
+  await p.waitForSelector("#player");
+  expect((await read(p)).look.scarf).toBe(11);
+});
+test("winter: play fetch for wool once a day", async ({ page: p }) => {
+  await start(p, { place: "home", hunger: 77, x: 0, z: 0, bag: {} });
+  await tap(p, "local");
+  await tap(p, "kitty");
+  for (let count = 1; count <= 4; count++) {
+    await expect(p.locator("#ui")).toHaveAttribute("data-cat", "play");
+    await p.touchscreen.tap(count % 2 ? 204 : 242, 575);
+    await expect
+      .poll(async () => (await read(p)).daily.yarn, { timeout: 12000 })
+      .toBe(count);
+  }
+  expect((await read(p)).bag.Wool).toBe(1);
+});
+test("winter: tap watering badge and harvest", async ({ page: p }) => {
+  await start(p, {
+    place: "garden",
+    x: 2,
+    z: 4.5,
+    plots: [
+      { crop: "Strawberry", water: 0 },
+      ...Array(3).fill({ crop: "", water: 0 }),
+    ],
+  });
+  const mark = p.locator(".cropHint").first();
+  await expect(mark).toContainText("للسقي");
+  await mark.tap({ timeout: 6000 });
+  await expect(mark).toContainText("⏳", { timeout: 9000 });
+  await expect(mark).toContainText("جاهز", { timeout: 23000 });
+  await mark.tap({ timeout: 7000 });
+  await expect.poll(async () => (await read(p)).bag.Strawberry).toBe(2);
 });

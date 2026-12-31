@@ -315,3 +315,66 @@
     max-height: 62dvh;
   }
 }
+
+.cropHint {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border: 2px solid white;
+  border-radius: 16px;
+  background: #254f6ae8;
+  color: white;
+  font-family: inherit;
+  font-size: clamp(11px, 2vw, 14px);
+  font-weight: 700;
+  max-width: 24vw;
+  padding: 5px 8px;
+  pointer-events: auto;
+  box-shadow: 0 3px 7px #50301d33;
+}
+.cropHint[data-state="✅"] {
+  background: #26734d;
+}
+#newYear {
+  position: absolute;
+  top: calc(var(--top, 12px) + 72px);
+  left: 50%;
+  transform: translateX(-50%);
+  direction: ltr;
+  color: #ffe9a4;
+  background: #39254be8;
+  border: 1px solid #ffce7c;
+  border-radius: 22px;
+  padding: 5px 10px;
+  font: bold 14px monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.skyBurst {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+}
+@media (max-width: 600px) {
+  #newYear {
+    top: calc(var(--top, 12px) + 125px);
+    font-size: 12px;
+  }
+}
+.skyBurst i {
+  position: absolute;
+  width: 5px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #fff6b3;
+}
+.bagHelp {
+  background: #e0f4df;
+  color: #245744;
+  border-radius: 14px;
+  padding: 10px;
+  text-align: center;
+}
+.tile small {
+  display: block;
+  color: #456655;
+}

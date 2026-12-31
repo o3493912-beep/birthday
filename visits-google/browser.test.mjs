@@ -363,6 +363,12 @@ test("iPhone profile: remembered login, visit fields and no duplicates on resume
     timeout: 10000,
   });
   await expect(me.locator("#visits article")).toContainText("Safari");
+  await expect(me.locator("#visits summary")).toContainText("عدد الزيارات 1");
+  await expect(me.locator("#dailyAverage")).toContainText("متوسط الأيام المعروضة");
+  await me.tap("#visits summary");
+  await expect(me.locator("#visits article")).toBeHidden();
+  await me.tap("#visits summary");
+  await expect(me.locator("#visits article")).toBeVisible();
   await expect(me.locator("#visits article")).toContainText("iPhone");
   await expect(me.locator(".visit-times bdi")).toHaveCount(3);
   await me.reload();

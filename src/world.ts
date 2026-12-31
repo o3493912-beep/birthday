@@ -322,16 +322,16 @@ export function garden() {
       1.81 * (1 - Math.cos(Math.min(1, Math.max(0, (z - 1) / 5)) * PI)) * 0.5
     );
   }
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 23; i++) {
     const z = 1.84 + i * 0.586,
       x = path(z);
     for (let side = -1; side <= 1; side++) {
-      const r = rand(0.317, 0.373);
+      const r = rand(0.334, 0.346);
       const o = rod(
         geo,
         pick(["#f5cc89", "#fbd694", "#edb978", "#ffe0a5"]),
         x + side * 0.749 + rand(-0.041, 0.041),
-        rand(0.004, 0.025),
+        0.021,
         z + rand(-0.041, 0.041),
         r,
         0.05,
@@ -339,7 +339,7 @@ export function garden() {
         7,
       );
       o.scale.set(1.059, 1, 0.823);
-      o.rotation.y = rand(0, 1);
+      o.rotation.y = rand(0, .14);
       shade(o.position.x, o.position.z, r * 1.68, r * 1.43, 0.71);
     }
   }

@@ -115,7 +115,7 @@ export class Walker {
     a: Area,
     inside: boolean,
     yaw: number,
-    interact: (o: Thing) => void,
+    interact: (o: Thing) => void, sprint=false,
   ) {
     const p = root.position,
       down = (x: string) => +keys.has(x);
@@ -144,7 +144,7 @@ export class Walker {
         if (close(o, p)) interact(o);
       }
     }
-    const max = keys.has("shift") ? 4.36 : 2.52;
+    const max = sprint?5.4:keys.has("shift") ? 4.36 : 2.52;
     const pace = manual
       ? stick.lengthSq()
         ? Math.min(4.36, 0.45 + stick.length() * 3.91)

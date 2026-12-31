@@ -10,6 +10,8 @@ const links: Record<string, string[][]> = {
     ["go:closet", "👗", "خزانتي"],
     ["go:bed", "🌙", "النوم"],
     ["ingredients", "🥚", "المؤونة"],
+    ["kitty","🐈","العبي مع مشمشة"],
+    ["go:sofa","🛋️","الأريكة"],
     ["go:seat2", "🪑", "استراحة"],
     ["go:exit", "🚪", "الحديقة"],
   ],
@@ -82,7 +84,7 @@ export function localMenu(decor = false) {
         .filter(
           ([k]) =>
             !k.startsWith("go:") ||
-            !["seat2", "bed", "closet"].includes(k.slice(3)) ||
+            !["sofa","seat2", "bed", "closet"].includes(k.slice(3)) ||
             s.items[k.slice(3)],
         )
         .map(([k, img, name]) =>

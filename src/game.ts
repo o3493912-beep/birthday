@@ -43,6 +43,8 @@ import {
 import { coins, num, item, places, type Place } from "./arabic";
 import { fx, setVolume } from "./audio";
 import { stick } from "./controller";
+import {kitten,snowfall} from "./winter";
+import { newYear } from "./newYear";
 import { makeRoutine } from "./routine";
 import { letter } from "./daily";
 import { chooser, currentDesign, purchase, type Draft } from "./design";
@@ -116,6 +118,8 @@ const yard = garden(),
 const root = new T.Group(),
   pos = root.position;
 pasture(yard);
+const cat=kitten(scene),snow=snowfall(yard.root);
+let lap=false;
 root.add(sama.root);
 attachTray(sama.root);
 scene.add(root);
@@ -380,7 +384,7 @@ function performInteraction(o: Thing) {
         btn("close", "ابقَي مستيقظة"),
     );
   else if (id === "sofa" || id.startsWith("seat")) {
-    original = pos.clone();
+    lap=id==="sofa"; original = pos.clone();
     sitSpot = o.node.localToWorld(
       new T.Vector3(
         0,
@@ -535,6 +539,7 @@ function performMenu(key: string) {
     remember("");
     location.reload();
   } else if (id === "map") map(area);
+  else if(id==="kitty"&&s.place==="home"){closeMenu();stand();stop();cat.play(now);routine.say("🧶 المسِي الأرض لرمي الكرة لمشمشة 3 مرات!");act("pick",1);fx("pick")}
   else if (id === "go") go(find(arg));
   else if (id === "travel" || id === "unlock") {
     const k = arg as Place;
@@ -1077,8 +1082,10 @@ canvas.onpointerup = (e) => {
   stand();
   const p = cast(e),
     o = pick();
-  if (o) go(o);
+  if(cat.cat.visible&&ray.intersectObject(cat.cat,true).length) menu("kitty");
+  else if (o) go(o);
   else if (p) {
+    if(s.place==="home" && cat.toss(area,p,now)){act("pick");fx("place");return}
     const points = route(area, s.inside, pos, p);
     if (points) {
       walk.cancel();
@@ -1124,6 +1131,10 @@ const routine = makeRoutine(
   },
   persist,
 );
+const holiday = newYear(() => !routine.busy && !sitSpot && !editing && !open() && !document.getElementById("whatsNew"), (line, party) => {
+  routine.say(line);
+  if (party) { act("cheer",4); fx("reward"); }
+});
 let stride = 0;
 let last = 0,
   lastSaved = 0;
@@ -1131,6 +1142,7 @@ function tick(ms: number) {
   const dt = Math.min(0.1, Math.max(0.001, (ms - last) * 0.001));
   last = ms;
   now += dt;
+  holiday();
   const slot = period();
   if (!document.getElementById("whatsNew")) routine.time(dt);
   if (
@@ -1144,12 +1156,12 @@ function tick(ms: number) {
     open() || editing || sitSpot || (routine.busy && !routine.walking())
       ? 0
       : walk.update(
-          dt * (s.hunger < 15 && !routine.busy ? 0.65 : 1),
+          dt,
           root,
           area,
           s.inside,
           cam.yaw,
-          interact,
+          interact,routine.sprint,
         );
   if (speed > 0.1) {
     stride += speed * dt;
@@ -1186,14 +1198,33 @@ function tick(ms: number) {
         dt,
       );
     }
+  if(s.place==="home"&&!editing&&!beforeFit){
+    const mode=cat.update(area,now,dt,root,sitSpot,lap,face);
+    if(mode==="caught"&&!routine.busy){
+      const catches=s.daily.yarn=(s.daily.yarn||0)+1;
+      fx("pick");
+      if(catches===3){give("Wool");hud();routine.say("شطورة يا مشمشة! 🧶 صوف للحقيبة");fx("reward")}
+      else routine.say(catches<3?"مسكتها! "+catches+" / 3":"مياو! 🐾");
+    }
+    if($("ui").dataset.cat!==mode)$("ui").dataset.cat=mode;
+  }else {cat.hide();delete $("ui").dataset.cat}
+  if(s.place==="garden"){
+    snow(dt,now);
+    const brightness=T.MathUtils.smoothstep(s.time,1020,1110);
+    for(const d of [-1,1]){
+      const {lit,glow}=find("door").node.userData["lantern"+d];
+      lit.visible=brightness>.3;glow.intensity=brightness*3;
+    }
+  }
   area.tick(now);
   updateOrders();
   if (s.place === "home") {
+    room.walls[0].userData.lights?.(s.time);
     const sink = find("sink").node;
     for (let i = 0; i < 5; i++)
       sink.getObjectByName("dirty" + i)!.visible = i < s.dirty;
     const door = find("fridge").node.getObjectByName("hinge")!;
-    const isOpen =
+    const isOpen = routine.grabbing ||
       $("modal").firstElementChild?.getAttribute("aria-label") === "طعام سما";
     door.rotation.y = T.MathUtils.damp(
       door.rotation.y,
@@ -1245,7 +1276,7 @@ function tick(ms: number) {
     outline.rotation.y = (r * Math.PI) / 2;
     outline.scale.set(w / 2 + 0.06, 1, d / 2 + 0.06);
   }
-  routine.markers();
+  routine.markers(sitSpot);
   draw();
   requestAnimationFrame(tick);
 }
@@ -1263,7 +1294,7 @@ try {
     const msg = document.createElement("dialog");
     msg.id = "whatsNew";
     msg.innerHTML =
-      '<div>🌷</div><h2>تم إضافة التعديلات والتحسينات على اللعبة.</h2><p>اللعبة ما زالت بمرحلة التطوير والتحسين. ستتحسن مع مرور الوقت.</p><button class="action">إغلاق</button>';
+      '<div>ℹ️</div><h2>تم إضافة التعديلات والتحسينات على اللعبة.</h2><p>اللعبة ما زالت بمرحلة التطوير والتحسين. ستتحسن مع مرور الوقت.</p><button class="action">إغلاق</button>';
     document.body.append(msg);
     msg.onclose = () => msg.remove();
     msg.querySelector("button")!.onclick = () => msg.close();

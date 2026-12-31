@@ -40,7 +40,7 @@ const pics: Record<string, string> = {
   dress: "👗",
   top: "👚",
   shoe: "👟",
-  hat: "👒",
+  scarf:"🧣", hat: "🧶",
   glasses: "👓",
   bag: "👜",
   fabric: "🧵",
@@ -52,10 +52,11 @@ export function swatch(part: string, i: number) {
   const colors: Record<string, string[]> = {
     dye: ["#64302a", "#332331", "#c27c32", "#793e67"],
     dress: ["#ed5550", "#3daba2", "#9660c6"],
-    top: ["#fff9e5", "#ffce56", "#9fdef4", "#efa1ca"],
-    shoe: ["#9f4833", "#29877d", "#fd8eac", "#44406d"],
+    top: ["#fff9e5","#ffce56","#9fdef4","#efa1ca","#ab3653","#316457","#9877c5","#834539","#ddfaff","#e89632","#7a2140","#384990"],
+    shoe: ["#9f4833","#29877d","#fd8eac","#44406d","#fff9ee","#ce3040","#684432","#59b1db","#723470","#2e7152","#e49834","#292235"],
     fabric: ["#df7774", "#237890", "#d067a2", "#e7972c"],
-    hat: ["", "#f7bb62", "#66af9c"],
+    scarf:["#c73e47","#dfa334","#fff6eb","#973569","#61cba4","#5aa4ca","#e99767","#9b4d2c","#a98cee","#2a6853","#f598bb","#303965"],
+    hat:["","#f7bb62","#66af9c","#b82a4a","#fff5df","#ec9baa","#a9e1fe","#6f413e","#957aca","#386449","#ff9467","#364577"],
     bag: ["", "#ef994b", "#e95684"],
   };
   const c = colors[part]?.[i] || "#ec866d";
@@ -78,6 +79,7 @@ export function swatch(part: string, i: number) {
     top: '<path d="M10 23L29 7Q40 18 51 7L70 23L60 35L55 29V55H25V29L20 35Z"/>',
     shoe: '<path d="M14 17Q32 34 40 13Q49 32 68 36L70 49H11Z"/><path stroke="white" d="M12 45H69M40 25L51 20M43 32L54 27"/>',
     bag: '<rect x="12" y="20" width="56" height="36" rx="9"/><path d="M24 20Q40 -9 56 20M12 29Q40 45 68 29" fill="none"/>',
+    scarf:'<path d="M14 12H66V28H52V58H36V28H14Z"/><path stroke="white" d="M14 22H66M36 50H52"/>',
     hat: '<ellipse cx="40" cy="40" rx="35" ry="10"/><path d="M17 38Q15 1 40 10Q65 1 63 38Z"/><path stroke="white" d="M17 30H63"/>',
     fabric: '<rect x="16" y="8" rx="6" width="48" height="48"/>',
   };

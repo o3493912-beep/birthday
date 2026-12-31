@@ -49,7 +49,7 @@ export function letter() {
   }
   const index = s.daily.firstLetter ? letters[0] : [from, body, gift];
   return {
-    from: index[0],
+    from: s.daily.firstLetter? index[0] : "ليان سارة ندى ياسمين جود سلمى ريما تالا لانا حلا مريم ديمة لينا فرح شهد زينة رنا نور هبة كارين مايا ورد ريتا دانا لمى جنى ليلى روان ميرا رشا منى".split(" ")[(s.day+29)%31],
     body: index[1],
     gift: s.daily.firstLetter ? "3 بذور فراولة · 2 بصلة توليب" : item(index[2]),
   };

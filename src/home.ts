@@ -21,6 +21,7 @@ import {
   pick,
   Obj,
 } from "./art";
+import {hearth,festiveLights} from "./winter";
 import { displays } from "./displays";
 import { area, add } from "./world";
 import { windowBox } from "./cottage";
@@ -579,6 +580,11 @@ export function home(
       id === "rug" ? 0 : rot % 2 ? d : w,
       id === "rug" ? 0 : rot % 2 ? w : d,
     );
+  }
+  if(big){
+    walls[0].userData.lights=festiveLights(walls[0]);
+    const flicker=hearth(walls[3]),tick=a.tick;
+    a.tick=t=>{tick(t);flicker(t)}
   }
   return { a, walls };
 }

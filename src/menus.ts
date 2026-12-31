@@ -86,7 +86,7 @@ export function bag(tab = 0) {
       tile(
         dishArt(k) || pic(k),
         item(k) + " × " + s.bag[k],
-        prices[k] ? btn("sellFood:" + k, "بيع · " + coins(prices[k])) : "",
+        "<small>"+(tab===1?"🌱 ازرعيها في حوض فارغ":({Tomato:"🐔 أطعمي الدجاج",Strawberry:"🐔 للدجاج أو الخروف 🐑",Carrot:"🐑 أطعمي الخروف",Wool:"🧶 للقماش في المرسم",Egg:"🍳 للطبخ والخبز"} as Record<string,string>)[k] || (prices[k]?"لبيعها وربح النقود":tab===0?"💐 اصنعي هدية":"🥣 لتحضير الوصفات"))+"</small>"+ (prices[k] ? btn("sellFood:" + k, "بيع · " + coins(prices[k])) : ""),
       ),
     )
     .join("");
@@ -96,11 +96,17 @@ export function bag(tab = 0) {
     available() +
       " 💎 " +
       s.crystals +
-      " · 💧 " +
+      " · 💧 ماء الحيوانات " +
       (s.garden.water || 0) +
       "/" +
       (s.garden.bucket ? 4 : 2) +
-      grid(["🍓 المحصول", "🌱 البذور", "🧺 المؤونة"], tab, "bag", goods) +
+      "<p class='bagHelp'>"+["🌱 ازرعي بذرة واسقيها، ثم اجمعي المحصول هنا.","اختاري حوضًا فارغًا في الحديقة لزرع بذوركِ.","هذه أغراض للطبخ والصنع. وجبات سما في الثلاجة."][tab]+"</p>"+
+      grid(["🍓 المحصول", "🌱 البذور", "🧺 المؤونة"], tab, "bag", goods || [
+        "🧺 لا يوجد محصول بعد. ابدئي بزرع بذرة في الحديقة.",
+        "🌱 لا توجد بذور. اشتري بذورًا أو افتحي بريد سما.",
+        "🥚 لا توجد مكوّنات. اعتني بالدجاج لتحصلي على البيض.",
+      ][tab]) +
+      (tab===1 ? btn("travel:garden","🌱 إلى الحديقة") : "") +
       btn(
         tab === 2 ? "ingredients" : "shop",
         tab === 2 ? "🧺 المكوّنات" : "🌱 شراء بذور",
@@ -188,7 +194,7 @@ export function profile() {
         "🍴 الشبع",
         Math.ceil(s.hunger) +
           " / 100 · " +
-          (s.hunger <= 15 ? "جائعة جدًا" : s.hunger < 40 ? "جائعة" : "شبعانة"),
+          (s.hunger < 10 ? "جائعة جدًا" : s.hunger < 25 ? "وقت وجبة" : "شبعانة"),
       ) +
       "<p>🏆 إنجازاتي</p><div class=tiles>" +
       milestones

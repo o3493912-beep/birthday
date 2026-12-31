@@ -35,8 +35,8 @@ function ribbon(p: Obj, x: number, y: number, z: number, c: string) {
 export function makeSama(color: string, look: Record<string, number> = {}) {
   const hair = ["#64302a", "#332331", "#c27c32", "#793e67"][look.dye || 0],
     lock = ["#833c27", "#493044", "#eda74f", "#ab5390"][look.dye || 0];
-  const boot = ["#9f4833", "#29877d", "#fd8eac", "#44406d"][look.shoe || 0],
-    top = ["#fff9e5", "#ffce56", "#9fdef4", "#efa1ca"][look.top || 0];
+  const boot = ["#9f4833","#29877d","#fd8eac","#44406d","#fff9ee","#ce3040","#684432","#59b1db","#723470","#2e7152","#e49834","#292235"][look.shoe || 0],
+    top = ["#fff9e5","#ffce56","#9fdef4","#efa1ca","#ab3653","#316457","#9877c5","#834539","#ddfaff","#e89632","#7a2140","#384990"][look.top || 0];
   const pants = look.cut === 1;
   if (look.fabric) color = ["", "#237890", "#d067a2", "#e7972c"][look.fabric];
   const root = new T.Group(),
@@ -173,10 +173,10 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
   }
   if (look.hair === 2) ball(face, hair, 0, -0.075, -0.188, 0.491, 0.406, 0.4);
   if (look.hat) {
-    const c = look.hat === 1 ? "#f7bb62" : "#66af9c";
-    ball(face, c, 0, 0.426, 0, 0.582, 0.051, 0.576);
-    ball(face, c, 0, 0.473, 0, 0.403, 0.24, 0.408);
-    ring(face, pink, 0, 0.488, 0, 0.406, 0.029);
+    const c=["","#f7bb62","#66af9c","#b82a4a","#fff5df","#ec9baa","#a9e1fe","#6f413e","#957aca","#386449","#ff9467","#364577"][look.hat];
+    ball(face, c, 0, 0.426, 0, 0.502, 0.091, 0.49);
+    ball(face, c, 0, 0.473, 0, 0.465, 0.287, 0.454);
+    ring(face, cream, 0, 0.448, 0, 0.476, 0.028);ball(face,cream,0,.78,0,.116);
     daisy(face, 0.23, 0.51, 0.348, cream, 0.101);
   }
   if (look.glasses) {
@@ -209,7 +209,12 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
         cream,
         0.034,
       ).rotation.y = (i * PI) / 6;
+  const scarf=["#c73e47","#dfa334","#fff6eb","#973569","#61cba4","#5aa4ca","#e99767","#9b4d2c","#a98cee","#2a6853","#f598bb","#303965"][look.scarf||0];
+  ring(skirt,scarf,0,.448,0,.193,.061);
+  box(skirt,scarf,-.104,.315,.207,.102,.29,.05,.023).rotation.z=-.25;
+  box(skirt,cream,-.133,.21,.235,.098,.02,.009).rotation.z=-.25;
   bake(face);
+  const tears=[-1,1].map(d=>ball(face,"#72dafa",d*.163,0,.435,.037,.068,.033));
   bake(eyes);
   bake(skirt);
   // Combed sections meet below the bow at the nape.
@@ -277,16 +282,16 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
     plait.visible = !look.hair;
     ball(arm, top, 0, -0.062, 0, 0.113, 0.145, 0.12);
     ring(arm, "#ffcb83", 0, -0.153, 0, 0.085, 0.017);
-    rod(arm, skin, 0, -0.164, 0, 0.071, 0.124, 0.066);
-    ball(elbow, skin, 0, -0.061, 0, 0.069, 0.13, 0.069);
+    rod(arm, top, 0, -0.164, 0, 0.071, 0.124, 0.066);
+    ball(elbow, top, 0, -0.061, 0, 0.082, 0.13, 0.069);
     ball(elbow, skin, 0, -0.195, 0.005, 0.081, 0.096, 0.078);
     ball(elbow, skin, -s * 0.046, -0.173, 0.058, 0.038, 0.052, 0.04);
-    rod(leg, pants ? "#47678c" : skin, 0, -0.13, 0, 0.106, 0.26, 0.084);
-    ball(knee, pants ? "#47678c" : skin, 0, 0, 0, 0.085);
+    rod(leg, pants ? "#47678c" : sock, 0, -0.13, 0, 0.106, 0.26, 0.084);
+    ball(knee, pants ? "#47678c" : sock, 0, 0, 0, 0.085);
     rod(knee, pants ? "#47678c" : sock, 0, -0.127, 0, 0.083, 0.183, 0.078);
     ring(knee, sock, 0, -0.046, 0, 0.08, 0.013);
     rod(knee, boot, 0, -0.188, 0, 0.109, 0.15, 0.103);
-    ring(knee, "#cd6b39", 0, -0.133, 0, 0.104, 0.016);
+    ring(knee, cream, 0, -0.133, 0, 0.104, 0.016);
     ball(knee, boot, 0, -0.221, 0.047, 0.115, 0.087, 0.153);
     ball(knee, "#572c28", 0, -0.278, 0.047, 0.116, 0.033, 0.154);
     ball(knee, gold, s * 0.1, -0.177, 0.048, 0.022);
@@ -314,6 +319,7 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
   ) {
     const damp = (a: number, b: number, k = 10) =>
       T.MathUtils.damp(a, b, k, dt);
+    tears.forEach((drop,j)=>{drop.visible=action==="dash";drop.position.y=-.086-((t*3+j*.4)%1)*.39});
     move = damp(move, Math.min(1, speed / 2.25));
     phase += speed * dt * (speed > 3 ? 3.35 : 4.15);
     bend = damp(bend, +(action === "pick"), 7);
@@ -345,12 +351,14 @@ export function makeSama(color: string, look: Record<string, number> = {}) {
       0.56 +
       0.008 * breath +
       0.049 * Math.abs(step) +
-      0.12 * joy -
+      (0.12 + .32 * Math.abs(Math.sin(t*5))) * joy -
       0.19 * bend -
       0.085 * sit;
     body.rotation.x =
       0.095 * move + 0.73 * bend + 0.246 * pour + 0.14 * cook - 0.12 * joy;
     body.rotation.y = 0.095 * step;
+    if(action==="dash"){body.rotation.x+=.24;hips.position.y+=.12*Math.abs(step);body.rotation.z=.19*step}
+    else body.rotation.z=0;
     head.rotation.y = -step * 0.14 + 0.08 * Math.sin(t * 1.42);
     head.rotation.z = 0.032 * Math.sin(t * 1.92) + joy * 0.18;
     head.rotation.x = 0.018 * breath - 0.073 * move;

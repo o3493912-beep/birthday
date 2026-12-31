@@ -53,7 +53,7 @@ export function showVisits() {
      <div id="visit-panel" class="glass" hidden>
        <div class="summary"><strong></strong><button class="quiet" id="leave">قفل وخروج</button></div>
        <div id="visits" tabindex="0" aria-label="آخر الزيارات"></div>
-       <small id="updated"></small>
+       <footer><small id="updated"></small><small id="dailyAverage"></small></footer>
      </div>
      <p role="status"></p><a>العودة إلى اللعبة</a>
    </section>
@@ -98,7 +98,14 @@ export function showVisits() {
     const count = data.visits.filter((v) => v.status === "online").length;
     panel.querySelector("strong")!.textContent =
       "آخر الزيارات" + (count ? " · نشط الآن " + count : "");
-    const rows = data.visits.map((v) => {
+    const groups = new Map<string, { rows: HTMLElement[]; total: number }>();
+    const previous = new Map(
+      Array.from(list.querySelectorAll("details"), (el) => [
+        el.dataset.day,
+        el.open,
+      ]),
+    );
+    data.visits.forEach((v) => {
       const row = document.createElement("article");
       const start = new Date(v.started);
       const end =
@@ -199,8 +206,36 @@ export function showVisits() {
         };
         row.append(remove);
       }
-      return row;
+      const label = day.format(start);
+      const group = groups.get(label) ?? {
+        rows: [] as HTMLElement[],
+        total: 0,
+      };
+      group.rows.push(row);
+      group.total += Math.max(0, (end?.getTime() ?? now) - start.getTime());
+      groups.set(label, group);
     });
+    let total = 0;
+    const rows = Array.from(groups, ([label, group], i) => {
+      total += group.total;
+      const section = document.createElement("details");
+      section.dataset.day = label;
+      section.open = previous.get(label) ?? i === 0;
+      const summary = document.createElement("summary");
+      summary.textContent = label;
+      const meta = document.createElement("small");
+      meta.textContent =
+        "عدد الزيارات " +
+        group.rows.length +
+        " · مجموع الجلسات " +
+        duration(group.total);
+      summary.append(meta);
+      section.append(summary, ...group.rows);
+      return section;
+    });
+    document.getElementById("dailyAverage")!.textContent = groups.size
+      ? "متوسط الأيام المعروضة " + duration(total / groups.size)
+      : "";
     list.replaceChildren(...rows);
     if (!rows.length) list.textContent = "لا توجد زيارات مسجّلة بعد.";
     list.scrollTop = scroll;
@@ -242,6 +277,7 @@ export function showVisits() {
     btn.disabled = false;
     panel.hidden = true;
     list.replaceChildren();
+    document.getElementById("dailyAverage")!.textContent = "";
     note.textContent = message;
     panel.querySelector("strong")!.textContent = "";
     document.getElementById("updated")!.textContent = "";

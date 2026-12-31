@@ -33,6 +33,13 @@ const varieties: Record<string, { seed: string; seconds: number }> = {
 type Act = (name: string, time?: number) => void;
 const season = (crop: string) => (varieties[crop]?.seconds ?? 18) * 1000;
 
+export function plantLabel(i:number){
+ const {crop,water}=s.plots[i];
+ if(!crop||crop==="Weeds")return "";
+ if(!water)return "💧 اضغطي للسقي";
+ const left=Math.ceil((water+season(crop)-Date.now())/1000);
+ return left>0?"⏳ "+left+" ث":"✅ جاهز للحصاد";
+}
 export function stage(i: number) {
   const { crop, water } = s.plots[i];
   if (!crop || crop === "Weeds" || !water) return 0;
